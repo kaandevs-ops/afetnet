@@ -148,3 +148,9 @@ This project is an educational store management application. Live supplier resea
 ## Development history
 
 The repository includes preserved project source snapshots from December 14, December 15 and December 21, 2026. They were imported during GitHub publication on December 21. Git commit timestamps reflect the actual import and documentation work.
+
+## License
+
+Copyright © 2026 kaandevs-ops. All rights reserved. See the [LICENSE](LICENSE)
+for the educational project notice. Third-party software and models retain
+their original license terms.
