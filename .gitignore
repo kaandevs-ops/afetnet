@@ -1,0 +1,12 @@
+**/bin/
+**/obj/
+.vs/
+*.user
+*.suo
+*.lock
+*.tmp
+*.bak
+.env
+.DS_Store
+*.xml
+Yedekler/
