@@ -21,8 +21,8 @@
     <Reference Include="System.Net.Http" />
     <Reference Include="System.Runtime.Serialization" />
     <Reference Include="System.Xml" />
-    <Compile Include="..\Ortak\*.cs">
-      <Link>Ortak\%(Filename)%(Extension)</Link>
+    <Compile Include="..\Program.cs">
+      <Link>Program.cs</Link>
     </Compile>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
