@@ -161,5 +161,5 @@ AFETNET evolved from the earlier inventory-management project. The Git history p
 
 ## License
 
-Copyright © 2026 kaandevs-ops. All rights reserved. See [LICENSE](LICENSE).
+Copyright © 2026 kaandevs-ops. Licensed under the [Apache License 2.0](LICENSE).
 Third-party software and models retain their own license terms.
