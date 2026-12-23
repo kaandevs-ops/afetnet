@@ -8,6 +8,7 @@
     <OutputType>Exe</OutputType>
     <RootNamespace>AfetNet</RootNamespace>
     <AssemblyName>AfetNet</AssemblyName>
+    <ApplicationIcon>AfetNet.ico</ApplicationIcon>
     <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
     <LangVersion>7.3</LangVersion>
     <OutputPath>bin\$(Configuration)\</OutputPath>

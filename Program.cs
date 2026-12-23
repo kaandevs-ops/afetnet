@@ -16,6 +16,136 @@ using System;
 
 namespace AfetNet
 {
+    internal static class AfetTema
+    {
+        private static readonly bool Terminal = !Console.IsOutputRedirected;
+        private static ConsoleColor eskiYazi;
+        private static ConsoleColor eskiZemin;
+        private static bool renkli = !string.Equals(Environment.GetEnvironmentVariable("AFETNET_TEMA"), "sade", StringComparison.OrdinalIgnoreCase);
+
+        public static void Baslat()
+        {
+            if (!Terminal) return;
+            eskiYazi = Console.ForegroundColor;
+            eskiZemin = Console.BackgroundColor;
+            Uygula();
+            if (Environment.OSVersion.Platform == PlatformID.Win32NT)
+                Console.Title = "AFETNET | Afet Koordinasyon Merkezi";
+        }
+
+        public static void Kapat()
+        {
+            if (!Terminal) return;
+            Console.BackgroundColor = eskiZemin;
+            Console.ForegroundColor = eskiYazi;
+        }
+
+        private static void Uygula()
+        {
+            if (!Terminal) return;
+            Console.BackgroundColor = renkli ? ConsoleColor.Black : eskiZemin;
+            Console.ForegroundColor = renkli ? ConsoleColor.Gray : eskiYazi;
+        }
+
+        public static string TemaAdi { get { return renkli ? "Kurumsal kırmızı" : "Sade"; } }
+
+        public static void Degistir() { renkli = !renkli; Uygula(); }
+
+        public static void Yaz(string metin, ConsoleColor renk, bool satirSonu = true)
+        {
+            if (!Terminal || !renkli)
+            {
+                if (satirSonu) Console.WriteLine(metin); else Console.Write(metin);
+                return;
+            }
+            ConsoleColor once = Console.ForegroundColor;
+            try
+            {
+                Console.ForegroundColor = renk;
+                if (satirSonu) Console.WriteLine(metin); else Console.Write(metin);
+            }
+            finally { Console.ForegroundColor = once; }
+        }
+
+        public static void Logo()
+        {
+            Console.WriteLine();
+            Yaz("      o       AFETNET", ConsoleColor.Red);
+            Yaz("     / \\      Afet Koordinasyon ve Lojistik", ConsoleColor.White);
+            Yaz("    o---o     Ankara  |  İstanbul  |  İzmir", ConsoleColor.Red);
+            Yaz(new string('=', 64), ConsoleColor.DarkRed);
+            Console.WriteLine("              Eğitim ve operasyon simülasyonu");
+        }
+
+        public static void Baslik(string metin)
+        {
+            Console.WriteLine();
+            Yaz(new string('=', 64), ConsoleColor.DarkRed);
+            Yaz(metin, ConsoleColor.White);
+            Yaz(new string('-', 64), ConsoleColor.DarkRed);
+        }
+
+        public static void Grup(string metin) { Yaz(metin, ConsoleColor.Red); }
+
+        public static void Secenek(string metin)
+        {
+            if (Terminal)
+            {
+                int genislik = Console.WindowWidth;
+                if (genislik > 0 && metin.Length >= genislik)
+                {
+                    string[] secenekler = Regex.Split(metin, @"(?=\[[0-9A-Z?]+\])");
+                    if (secenekler.Length > 2)
+                    {
+                        foreach (string secenek in secenekler.Where(x => x.Trim().Length > 0))
+                            SecenekSatiri(secenek.Trim());
+                        return;
+                    }
+                }
+            }
+            SecenekSatiri(metin);
+        }
+
+        private static void SecenekSatiri(string metin)
+        {
+            int bas = 0;
+            while (bas < metin.Length)
+            {
+                int sol = metin.IndexOf('[', bas);
+                int sag = sol < 0 ? -1 : metin.IndexOf(']', sol + 1);
+                if (sol < 0 || sag < 0) { Yaz(metin.Substring(bas), ConsoleColor.White, false); break; }
+                Yaz(metin.Substring(bas, sol - bas), ConsoleColor.White, false);
+                Yaz(metin.Substring(sol, sag - sol + 1), ConsoleColor.Red, false);
+                bas = sag + 1;
+            }
+            Console.WriteLine();
+        }
+
+        public static void Durum(string metin)
+        {
+            ConsoleColor renk = ConsoleColor.Gray;
+            if (metin.IndexOf("Gecikti", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                metin.IndexOf("geciken", StringComparison.OrdinalIgnoreCase) >= 0 && !metin.Contains("Geciken 0"))
+                renk = ConsoleColor.Red;
+            else if (metin.Contains("kaydedildi") || metin.Contains("tamamlandı") || metin.Contains("Kayıtlı"))
+                renk = ConsoleColor.Green;
+            else if (metin.StartsWith("Afet #") || metin.Contains("öncelik")) renk = ConsoleColor.Yellow;
+            else if (metin.StartsWith("ANK ") || metin.StartsWith("IST ") || metin.StartsWith("IZM ")) renk = ConsoleColor.White;
+            Yaz(metin, renk);
+        }
+
+        public static void Panel(string metin)
+        {
+            foreach (string satir in metin.TrimEnd().Split('\n'))
+                Durum(satir.TrimEnd('\r'));
+            Console.WriteLine();
+        }
+
+        public static void Hata(string metin) { Yaz(metin, ConsoleColor.Red); }
+
+        public static void Basari(string metin) { Yaz(metin, ConsoleColor.Green); }
+    }
+
     internal static class Program
     {
         private static int Main(string[] args)
@@ -25,6 +155,7 @@ namespace AfetNet
             CultureInfo.CurrentUICulture = CultureInfo.CurrentCulture;
             try
             {
+                AfetTema.Baslat();
                 string klasor = Environment.GetEnvironmentVariable("AFETNET_VERI_KLASORU");
                 if (string.IsNullOrWhiteSpace(klasor))
                     klasor = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AfetNet");
@@ -32,10 +163,12 @@ namespace AfetNet
                 {
                     while (true)
                     {
-                        Console.WriteLine("\nAFETNET | Afet Koordinasyon ve Lojistik");
-                        Console.WriteLine("[1] Normal kullanım  [2] Demo  [0] Çıkış");
+                        AfetTema.Logo();
+                        AfetTema.Baslik("AFETNET | Afet Koordinasyon ve Lojistik");
+                        AfetTema.Secenek("[1] Normal kullanım  [2] Demo  [3] Tema: " + AfetTema.TemaAdi + "  [0] Çıkış");
                         string secim = AfetMenu.Oku("Seçim");
                         if (secim == "0") return 0;
+                        if (secim == "3") { AfetTema.Degistir(); continue; }
                         if (secim != "1" && secim != "2") { Console.WriteLine("Geçerli bir seçenek girin."); continue; }
                         bool demo = secim == "2";
                         Calistir(Path.Combine(klasor, demo ? "afet-demo.xml" : "afetnet.xml"), demo);
@@ -55,7 +188,8 @@ namespace AfetNet
             catch (EndOfStreamException) { return 0; }
             catch (IsKuraliException hata) { Console.WriteLine(hata.Message); }
             catch (IOException) { Console.WriteLine("Veri dosyası kullanılıyor veya erişilemiyor."); }
-            catch (UnauthorizedAccessException) { Console.WriteLine("Veri klasörüne erişim izni yok."); }
+            catch (UnauthorizedAccessException) { AfetTema.Hata("Veri klasörüne erişim izni yok."); }
+            finally { AfetTema.Kapat(); }
             return 1;
         }
 
@@ -1605,6 +1739,7 @@ namespace AfetNet
             for (int i = 0; i < genislikler.Length; i++)
                 genislikler[i] = Math.Min(28, satirMetinleri.Max(satir => satir[i].Length));
 
+            bool baslik = true;
             foreach (string[] satir in satirMetinleri)
             {
                 for (int i = 0; i < satir.Length; i++)
@@ -1612,9 +1747,14 @@ namespace AfetNet
                     string hucre = satir[i];
                     if (hucre.Length > genislikler[i])
                         hucre = hucre.Substring(0, genislikler[i] - 1) + "…";
-                    Console.Write(hucre.PadRight(genislikler[i] + 2));
+                    ConsoleColor renk = baslik ? ConsoleColor.Red : ConsoleColor.Gray;
+                    if (!baslik && (hucre == "Gecikti" || hucre == "Kritik")) renk = ConsoleColor.Red;
+                    else if (!baslik && (hucre == "Yolda" || hucre == "Bekliyor")) renk = ConsoleColor.Yellow;
+                    else if (!baslik && (hucre == "TeslimEdildi" || hucre == "Tamamlandı")) renk = ConsoleColor.Green;
+                    AfetTema.Yaz(hucre.PadRight(genislikler[i] + 2), renk, false);
                 }
                 Console.WriteLine();
+                baslik = false;
             }
             if (satirMetinleri.Count == 1) Console.WriteLine("Kayıt yok.");
         }
@@ -3043,15 +3183,15 @@ namespace AfetNet
             {
                 while (true)
                 {
-                    Console.WriteLine("\nMERKEZ DEPOSU | " + kullanici.Ad);
-                    Console.WriteLine("[1] Malzemeler  [2] Barkod / malzeme kartı");
+                    AfetTema.Baslik("MERKEZ DEPOSU | " + kullanici.Ad);
+                    AfetTema.Secenek("[1] Malzemeler  [2] Barkod / malzeme kartı");
                     if (kullanici.Rol == Rol.Depocu)
-                        Console.WriteLine("[3] Mal kabul  [4] Raf aktarımı  [5] Sayım  [6] Tedarik teslimi  [7] Toplu sayım  [8] Kapasite  [9] Raf önerileri");
+                        AfetTema.Secenek("[3] Mal kabul  [4] Raf aktarımı  [5] Sayım  [6] Tedarik teslimi  [7] Toplu sayım  [8] Kapasite  [9] Raf önerileri");
                     if (kullanici.Rol == Rol.Yonetici)
-                        Console.WriteLine("[3] Malzeme ekle  [4] Sayımlar  [5] Sayım kararı  [6] Tedarik siparişleri  [7] Hareketler  [8] Stok değeri  [9] Barkod tanımla");
+                        AfetTema.Secenek("[3] Malzeme ekle  [4] Sayımlar  [5] Sayım kararı  [6] Tedarik siparişleri  [7] Hareketler  [8] Stok değeri  [9] Barkod tanımla");
                     if (kullanici.Rol == Rol.Yonetici)
-                        Console.WriteLine("[10] Tedarik araştırması  [11] Geciken siparişler  [12] Model ayarı  [13] Piyasa araştırması");
-                    Console.WriteLine("[0] Merkez ağına dön");
+                        AfetTema.Secenek("[10] Tedarik araştırması  [11] Geciken siparişler  [12] Model ayarı  [13] Piyasa araştırması");
+                    AfetTema.Secenek("[0] Merkez ağına dön");
                     try
                     {
                         string secim = Oku("Seçim");
@@ -3091,7 +3231,7 @@ namespace AfetNet
                                     int alt = Sayi("Raf alt sınırı");
                                     int hedef = Sayi("Raf hedefi");
                                     magaza.UrunEkle(kullanici, new Urun(kod, ad, kategori, maliyet, Math.Max(0.01m, maliyet), kapasite, alt, hedef));
-                                    Console.WriteLine("Malzeme kaydedildi."); break;
+                                    AfetTema.Basari("Malzeme kaydedildi."); break;
                                 case "4": SayimlariYaz(); break;
                                 case "5": YoneticiMenusu(kullanici, 6, baglanti); break;
                                 case "6": TedarikMenusu(kullanici); break;
@@ -3109,7 +3249,7 @@ namespace AfetNet
                     }
                     catch (FormatException) { Console.WriteLine("Sayı biçimi hatalı."); }
                     catch (OverflowException) { Console.WriteLine("Sayı çok büyük."); }
-                    catch (IsKuraliException e) { Console.WriteLine(e.Message); }
+                    catch (IsKuraliException e) { AfetTema.Hata(e.Message); }
                 }
             }
         }
@@ -5198,9 +5338,9 @@ namespace AfetNet
         private static void BaslikYaz(string baslik)
         {
             Console.WriteLine();
-            Console.WriteLine(new string('=', Math.Min(58, Math.Max(26, baslik.Length))));
-            Console.WriteLine(baslik);
-            Console.WriteLine(new string('=', Math.Min(58, Math.Max(26, baslik.Length))));
+            AfetTema.Yaz(new string('=', Math.Min(58, Math.Max(26, baslik.Length))), ConsoleColor.DarkRed);
+            AfetTema.Yaz(baslik, ConsoleColor.White);
+            AfetTema.Yaz(new string('=', Math.Min(58, Math.Max(26, baslik.Length))), ConsoleColor.DarkRed);
         }
 
         private static void SecenekleriYaz(IList<string> secenekler)
@@ -5210,11 +5350,11 @@ namespace AfetNet
             {
                 if (ikiSutun && i + 1 < secenekler.Count)
                 {
-                    Console.WriteLine(secenekler[i].PadRight(34) + secenekler[i + 1]);
+                    AfetTema.Secenek(secenekler[i].PadRight(34) + secenekler[i + 1]);
                     i++;
                 }
                 else
-                    Console.WriteLine(secenekler[i]);
+                    AfetTema.Secenek(secenekler[i]);
             }
         }
 
@@ -6774,6 +6914,9 @@ namespace AfetNet
             AfetVerisi veri = Oku();
             var sb = new StringBuilder();
             sb.AppendLine("AFETNET | " + Simdi(veri).ToString("dd.MM.yyyy HH:mm"));
+            sb.AppendFormat("Merkez {0} | açık afet {1} | yolda {2} | açık görev {3}\n",
+                veri.Merkezler.Count, veri.Afetler.Count(a => a.Ihtiyaclar.Any(i => i.Teslim < i.Adet)),
+                veri.Sevkiyatlar.Count(s => s.Durum == SevkiyatDurumu.Yolda), veri.Gorevler.Count(g => g.Durum == GorevDurumu.Acik));
             foreach (AfetMerkezi merkez in veri.Merkezler)
             {
                 sb.AppendFormat("{0} {1} | bütçe {2:N2} TL | boş araç {3}/{4}\n", merkez.Kod, merkez.Ad, Butce(veri, merkez.Kod),
@@ -6880,13 +7023,13 @@ namespace AfetNet
 
         public void Baslat()
         {
-            Console.WriteLine("\nAFETNET | " + (demo ? "DEMO - örnek kayıtlar" : "NORMAL KULLANIM"));
+            AfetTema.Baslik("AFETNET | " + (demo ? "DEMO - örnek kayıtlar" : "NORMAL KULLANIM"));
             while (true)
             {
                 Kullanici kisi;
                 if (demo)
                 {
-                    Console.WriteLine("[1] Saha görevlisi  [2] Depo görevlisi  [3] Koordinasyon yöneticisi  [0] Geri");
+                    AfetTema.Secenek("[1] Saha görevlisi  [2] Depo görevlisi  [3] Koordinasyon yöneticisi  [0] Geri");
                     string rol = Oku("Rol");
                     if (rol == "0") return;
                     switch (rol)
@@ -6934,21 +7077,31 @@ namespace AfetNet
         {
             while (true)
             {
-                Console.WriteLine("\nAFETNET | " + RolAdi(kisi.Rol));
-                Console.WriteLine("[1] Koordinasyon paneli   [2] Merkez deposu   [3] Afet ve ihtiyaçlar   [4] Sevkiyat takibi");
-                Console.WriteLine("[5] Ekip ve görevler   [6] Akıllı asistan");
+                AfetTema.Baslik("AFETNET | " + RolAdi(kisi.Rol));
+                AfetTema.Yaz((demo ? "DEMO" : "NORMAL") + "  |  " + sistem.Simdi(sistem.Oku()).ToString("dd.MM.yyyy HH:mm"), ConsoleColor.DarkYellow);
+                AfetTema.Grup("KOORDİNASYON");
+                AfetTema.Secenek("[1] Koordinasyon paneli   [2] Merkez deposu   [3] Afet ve ihtiyaçlar   [4] Sevkiyat takibi");
+                AfetTema.Secenek("[5] Ekip ve görevler   [6] Akıllı asistan");
                 if (kisi.Rol == Rol.Yonetici)
-                    Console.WriteLine("[7] Afet bildir / ihtiyaç aç   [8] Merkez transferi   [9] Sevkiyat planla\n[10] Bütçe ve bağış   [11] Ekip yönetimi   [12] Rapor / yedek   [13] Personel hesapları");
-                if (kisi.Rol == Rol.Yonetici && demo) Console.WriteLine("[14] Demo saati / senaryo");
-                if (kisi.Rol != Rol.SahaGorevlisi) Console.WriteLine("[15] Sevkiyat teslim / iptal   [16] Hasarlı / SKT geçmiş malzeme karantinası");
-                Console.WriteLine("[0] Oturumu kapat");
+                {
+                    AfetTema.Grup("YÖNETİM VE PLANLAMA");
+                    AfetTema.Secenek("[7] Afet bildir / ihtiyaç aç   [8] Merkez transferi   [9] Sevkiyat planla");
+                    AfetTema.Secenek("[10] Bütçe ve bağış   [11] Ekip yönetimi   [12] Rapor / yedek   [13] Personel hesapları");
+                }
+                if (kisi.Rol == Rol.Yonetici && demo) AfetTema.Secenek("[14] Demo saati / senaryo");
+                if (kisi.Rol != Rol.SahaGorevlisi)
+                {
+                    AfetTema.Grup("SAHA VE LOJİSTİK");
+                    AfetTema.Secenek("[15] Sevkiyat teslim / iptal   [16] Hasarlı / SKT geçmiş malzeme karantinası");
+                }
+                AfetTema.Secenek("[0] Oturumu kapat");
                 try
                 {
                     string secim = Oku("Seçim");
                     if (secim == "0") return;
                     switch (secim)
                     {
-                        case "1": Console.WriteLine(sistem.Ozet()); break;
+                        case "1": AfetTema.Panel(sistem.Ozet()); break;
                         case "2":
                             string merkez = MerkezSec();
                             new KonsolMenu(sistem.MerkezAc(merkez), yol, demo).AfetDepoOturumu(kisi);
@@ -6974,14 +7127,14 @@ namespace AfetNet
                             string malzeme = Oku("Malzeme kodu");
                             int adet = Sayi("Karantina miktarı");
                             string neden = Oku("Gerekçe (hasar, SKT vb.)");
-                            if (Onay()) { sistem.Karantina(kisi, karantinaMerkez, malzeme, adet, neden); Console.WriteLine("Karantina kaydedildi."); }
+                            if (Onay()) { sistem.Karantina(kisi, karantinaMerkez, malzeme, adet, neden); AfetTema.Basari("Karantina kaydedildi."); }
                             break;
                         default: Console.WriteLine("Geçerli bir seçenek girin."); break;
                     }
                 }
-                catch (IsKuraliException e) { Console.WriteLine(e.Message); }
-                catch (FormatException) { Console.WriteLine("Girdi biçimi hatalı."); }
-                catch (OverflowException) { Console.WriteLine("Sayı çok büyük."); }
+                catch (IsKuraliException e) { AfetTema.Hata(e.Message); }
+                catch (FormatException) { AfetTema.Hata("Girdi biçimi hatalı."); }
+                catch (OverflowException) { AfetTema.Hata("Sayı çok büyük."); }
                 catch (IOException) { Console.WriteLine("Dosya işlemi tamamlanamadı."); }
                 catch (UnauthorizedAccessException) { Console.WriteLine("Dosya erişim izni yok."); }
             }
@@ -7020,11 +7173,11 @@ namespace AfetNet
         private void AfetIslemleri(Kullanici kisi)
         {
             AfetleriYaz();
-            Console.WriteLine("[1] Yeni afet  [2] İhtiyaç ekle  [0] Geri");
+            AfetTema.Secenek("[1] Yeni afet  [2] İhtiyaç ekle  [0] Geri");
             string secim = Oku("Seçim");
             if (secim == "1")
             {
-                Console.WriteLine("[1] Deprem [2] Sel [3] Yangın [4] Diğer");
+                AfetTema.Secenek("[1] Deprem [2] Sel [3] Yangın [4] Diğer");
                 int no = sistem.AfetAc(kisi, (AfetTuru)Sayi("Tür"), Oku("Bölge"), MerkezSec(), Sayi("Etkilenen kişi"), Sayi("Şiddet (1-5)"));
                 Console.WriteLine("Afet kaydedildi #" + no);
             }
@@ -7060,11 +7213,11 @@ namespace AfetNet
         private void Plan(Kullanici kisi)
         {
             List<SevkiyatPlani> plan = sistem.Planla();
-            Console.WriteLine("\nKOORDİNASYON PLANI | Öncelik, stok, mesafe, boş araç ve bütçe");
+            AfetTema.Baslik("KOORDİNASYON PLANI | Öncelik, stok, mesafe, boş araç ve bütçe");
             if (plan.Count == 0) { Console.WriteLine("Yeni sevkiyat önerisi yok. Stok, bütçe, araç ve açık ihtiyaçları kontrol edin."); return; }
             foreach (SevkiyatPlani satir in plan) Console.WriteLine(satir);
             Console.WriteLine("Toplam {0} adet | tahmini yakıt {1:N2} TL", plan.Sum(p => p.Adet), plan.Sum(p => p.Maliyet));
-            if (Onay()) Console.WriteLine("Sevkiyatlar kaydedildi: " + string.Join(", ", sistem.SevkEt(kisi, plan)));
+            if (Onay()) AfetTema.Basari("Sevkiyatlar kaydedildi: " + string.Join(", ", sistem.SevkEt(kisi, plan)));
         }
 
         private void Teslim(Kullanici kisi)
@@ -7075,7 +7228,7 @@ namespace AfetNet
             bool iptal = kisi.Rol == Rol.Yonetici && Oku("Kalanı iptal etmek için I, teslim için Enter") == "I";
             int adet = iptal ? 0 : Sayi("Teslim alınan adet");
             Console.WriteLine(iptal ? "Kalan miktar kaynak depoya döner; çıkış yakıt gideri korunur." : "Teslim kaydını doğrulayın.");
-            if (Onay()) { sistem.Teslim(kisi, no, adet, iptal); Console.WriteLine("Sevkiyat güncellendi."); }
+            if (Onay()) { sistem.Teslim(kisi, no, adet, iptal); AfetTema.Basari("Sevkiyat güncellendi."); }
         }
 
         private void ButceMenusu(Kullanici kisi)
@@ -7084,7 +7237,7 @@ namespace AfetNet
             foreach (AfetMerkezi m in veri.Merkezler) Console.WriteLine("{0}: {1:N2} TL", m.Kod, AfetSistemi.Butce(veri, m.Kod));
             foreach (AfetButceKaydi b in veri.ButceHareketleri.Skip(Math.Max(0, veri.ButceHareketleri.Count - 10)))
                 Console.WriteLine("#{0} {1} {2:+0.00;-0.00} TL {3}", b.No, b.Merkez, b.Tutar, b.Aciklama);
-            Console.WriteLine("[1] Bağış girişi  [2] Gider kaydı  [0] Geri");
+            AfetTema.Secenek("[1] Bağış girişi  [2] Gider kaydı  [0] Geri");
             string secim = Oku("Seçim");
             if (secim != "1" && secim != "2") return;
             string merkez = MerkezSec();
@@ -7106,7 +7259,7 @@ namespace AfetNet
         private void EkipMenusu(Kullanici kisi)
         {
             EkipleriYaz();
-            Console.WriteLine("[1] Ekip kaydı  [2] Görev ata  [3] Görev tamamla  [4] Hızlı görev öner  [0] Geri");
+            AfetTema.Secenek("[1] Ekip kaydı  [2] Görev ata  [3] Görev tamamla  [4] Hızlı görev öner  [0] Geri");
             string secim = Oku("Seçim");
             if (secim == "1") Console.WriteLine("Ekip #" + sistem.EkipEkle(kisi, MerkezSec(), Oku("Ekip veya gönüllü adı"), Oku("Uzmanlık")));
             else if (secim == "2") sistem.GorevVer(kisi, Sayi("Afet no"), Sayi("Ekip no"), Oku("Görev"));
@@ -7130,16 +7283,16 @@ namespace AfetNet
             {
                 while (true)
                 {
-                    Console.WriteLine("\nAFETNET ASİSTANI");
-                    Console.WriteLine("[1] Ağ durum analizi (modelsiz)  [2] Model ile soru / operasyon yorumu  [3] Model ayarı");
-                    Console.WriteLine("[7] Talep ve tedarik senaryosu");
-                    if (kisi.Rol == Rol.Yonetici) Console.WriteLine("[4] Akıllı sevkiyat planı  [5] Ekip önerisi / görev  [6] Tedarik asistanı");
-                    Console.WriteLine("[0] Geri");
+                    AfetTema.Baslik("AFETNET ASİSTANI");
+                    AfetTema.Secenek("[1] Ağ durum analizi (modelsiz)  [2] Model ile soru / operasyon yorumu  [3] Model ayarı");
+                    AfetTema.Secenek("[7] Talep ve tedarik senaryosu");
+                    if (kisi.Rol == Rol.Yonetici) AfetTema.Secenek("[4] Akıllı sevkiyat planı  [5] Ekip önerisi / görev  [6] Tedarik asistanı");
+                    AfetTema.Secenek("[0] Geri");
                     string secim = Oku("Seçim");
                     if (secim == "0") return;
                     if (secim == "1")
                     {
-                        Console.WriteLine(sistem.Ozet());
+                        AfetTema.Panel(sistem.Ozet());
                         foreach (SevkiyatPlani p in sistem.Planla()) Console.WriteLine("Öneri: " + p);
                     }
                     else if (secim == "2")
@@ -7174,7 +7327,7 @@ namespace AfetNet
             var rapor = new AfetAgRaporu(sistem.AyrintiliRapor(), sistem.Simdi(sistem.Oku()));
             IEkranaYaz ekran = rapor;
             ekran.Yaz();
-            Console.WriteLine("[1] TXT rapor kaydet  [2] XML yedek al  [0] Geri");
+            AfetTema.Secenek("[1] TXT rapor kaydet  [2] XML yedek al  [0] Geri");
             string secim = Oku("Seçim");
             if (secim != "1" && secim != "2") return;
             string klasor = Path.Combine(Path.GetDirectoryName(yol), "Raporlar");
@@ -7193,7 +7346,7 @@ namespace AfetNet
         {
             if (demo) throw new IsKuraliException("Demo oturumunda hesap açılmaz.");
             string ad = Oku("Ad soyad");
-            Console.WriteLine("[1] Saha görevlisi  [2] Depo görevlisi");
+            AfetTema.Secenek("[1] Saha görevlisi  [2] Depo görevlisi");
             string secim = Oku("Rol");
             if (secim != "1" && secim != "2") return;
             string pin = PinOku("Yeni PIN");
@@ -7204,7 +7357,7 @@ namespace AfetNet
 
         private void Simulasyon(Kullanici kisi)
         {
-            Console.WriteLine("[1] Saat ilerlet  [2] Sel senaryosu  [3] Yangın senaryosu  [0] Geri");
+            AfetTema.Secenek("[1] Saat ilerlet  [2] Sel senaryosu  [3] Yangın senaryosu  [0] Geri");
             string secim = Oku("Seçim");
             if (secim == "1") sistem.SaatIlerlet(kisi, Sayi("Saat"));
             else if (secim == "2" || secim == "3")
@@ -7222,7 +7375,7 @@ namespace AfetNet
         private static bool Onay() { return Oku("Kaydetmek için ONAY (Enter iptal)") == "ONAY"; }
         public static string Oku(string metin)
         {
-            Console.Write(metin + ": ");
+            AfetTema.Yaz(metin + ": ", ConsoleColor.White, false);
             string girdi = Console.ReadLine();
             if (girdi == null) throw new EndOfStreamException();
             return girdi.Trim();
