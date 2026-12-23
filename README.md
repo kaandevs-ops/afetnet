@@ -19,13 +19,13 @@
 
 AFETNET models coordinated emergency logistics across Ankara, İstanbul and İzmir. Each center has its own inventory, vehicles, operational funds and personnel. A shared coordination layer registers incidents, calculates outstanding supply needs, plans dispatches and tracks partial or delayed deliveries.
 
-This university final project builds on the existing store operations codebase, including its validated inventory changes, role authentication, XML persistence, procurement workflows, reporting utilities and optional model connections. These components now support the disaster logistics context.
+The application uses a single C# source file with role-based access, XML persistence, inventory validation, procurement and optional model connections.
 
 The response workflows use educational sample data and simplified quantities, fuel costs and travel distances. AFETNET is intended for classroom demonstration and software portfolio presentation.
 
 ### Visual identity
 
-AFETNET uses an original three-node mark representing the coordinated regional centers. The red, white and charcoal theme appears in the console, Windows executable icon and repository media. Red highlights menu actions and critical conditions, amber identifies warnings, and green marks successful operations. The startup menu can switch to a plain console theme. The identity is independent of real emergency-service organizations.
+The original three-node logo represents the regional centers. Red highlights important actions and critical conditions, amber indicates warnings, and green indicates completed operations. The **Görünüm** menu offers color and plain display modes.
 
 [Logo (SVG)](assets/brand/afetnet-mark.svg) · [Logo (PNG)](assets/brand/afetnet-mark.png)
 
@@ -114,7 +114,7 @@ Data is stored under `%LOCALAPPDATA%\AfetNet` by default. The `AFETNET_VERI_KLAS
 - **Supplier research** uses optional Brave Search, compares visible offers within the same VAT group and scores suppliers using 40 points for price, 30 for delivery speed and 30 for delivery history.
 - **Decision approval** separates suggestions from changes to stock, budgets and shipments. Model comments are advisory and can be inaccurate.
 
-API keys are session configuration or environment variables (`OPENAI_API_KEY`, `MAGAZA_API_KEY`, `BRAVE_SEARCH_API_KEY`). Network plans, summaries and operational reports remain usable offline.
+API keys are session configuration or environment variables (`OPENAI_API_KEY`, `AFETNET_API_KEY`, `BRAVE_SEARCH_API_KEY`). Network plans, summaries and operational reports remain usable offline.
 
 ## Getting started
 
@@ -126,7 +126,7 @@ API keys are session configuration or environment variables (`OPENAI_API_KEY`, `
 4. Choose **1** to run without AI or **2** for optional local Ollama setup.
 5. Choose **Demo → Koordinasyon yöneticisi**, then **1** for the network dashboard or **9** to preview a shipment plan.
 
-The executable targets .NET Framework 4.8 on Windows. Optional first-time Ollama setup needs internet access and free disk space. Select **3** from the AFETNET startup menu to toggle the corporate and plain themes. The environment variable `AFETNET_TEMA=sade` starts in plain mode.
+The executable targets .NET Framework 4.8 on Windows. Optional first-time Ollama setup needs internet access and free disk space. Select **3 – Görünüm** from the startup menu to choose a color or plain display. The environment variable `AFETNET_TEMA=sade` starts in plain mode.
 
 ### Build in Visual Studio
 
@@ -156,7 +156,7 @@ Native execution of the Windows launcher on a physical Windows computer remains 
 
 ## Development history
 
-AFETNET evolves the previously published Mağaza Kontrol Sistemi. Earlier preserved source snapshots remain in the Git history, and the current application reuses its inventory, procurement, persistence and assistant components for the new coordination domain.
+AFETNET evolved from the earlier inventory-management project. The Git history preserves that development and the transition to multi-center disaster logistics.
 
 ## License
 
