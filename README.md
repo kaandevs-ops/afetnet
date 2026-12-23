@@ -1,13 +1,15 @@
 # AFETNET | Disaster Coordination & Logistics
 
+![AFETNET brand banner showing the three connected regional centers](assets/brand/afetnet-banner.png)
+
 **A single-file C# console application for coordinating simulated disaster response across three regional logistics centers.**
 
-![C# 7.3](https://img.shields.io/badge/C%23-7.3-512BD4?logo=csharp&logoColor=white)
-![.NET Framework](https://img.shields.io/badge/.NET%20Framework-4.8-512BD4?logo=dotnet)
-![Windows](https://img.shields.io/badge/Platform-Windows-0078D4?logo=windows)
-![Optional AI](https://img.shields.io/badge/AI-Ollama%20%7C%20API-0F766E)
-![Data](https://img.shields.io/badge/Storage-XML-475569)
-![Project](https://img.shields.io/badge/University-Final%20Project-475569)
+![C# 7.3](https://img.shields.io/badge/C%23-7.3-BE1830?style=flat-square&logo=csharp&logoColor=white)
+![.NET Framework](https://img.shields.io/badge/.NET%20Framework-4.8-414650?style=flat-square&logo=dotnet&logoColor=white)
+![Windows](https://img.shields.io/badge/Platform-Windows-414650?style=flat-square&logo=windows&logoColor=white)
+![Optional AI](https://img.shields.io/badge/AI-Ollama%20%7C%20API-BE1830?style=flat-square)
+![Data](https://img.shields.io/badge/Storage-XML-414650?style=flat-square)
+![Project](https://img.shields.io/badge/University-Final%20Project-414650?style=flat-square)
 
 [Download for Windows](https://github.com/kaandevs-ops/afetnet/releases/latest) · [Demo gallery](#demo-gallery) · [Features](#features) · [Architecture](#architecture) · [Course coverage](#course-coverage)
 
@@ -20,6 +22,12 @@ AFETNET models coordinated emergency logistics across Ankara, İstanbul and İzm
 This university final project builds on the existing store operations codebase, including its validated inventory changes, role authentication, XML persistence, procurement workflows, reporting utilities and optional model connections. These components now support the disaster logistics context.
 
 The response workflows use educational sample data and simplified quantities, fuel costs and travel distances. AFETNET is intended for classroom demonstration and software portfolio presentation.
+
+### Visual identity
+
+AFETNET uses an original three-node mark representing the coordinated regional centers. The red, white and charcoal theme appears in the console, Windows executable icon and repository media. Red highlights menu actions and critical conditions, amber identifies warnings, and green marks successful operations. The startup menu can switch to a plain console theme. The identity is independent of real emergency-service organizations.
+
+[Logo (SVG)](assets/brand/afetnet-mark.svg) · [Logo (PNG)](assets/brand/afetnet-mark.png)
 
 ## Demo gallery
 
@@ -118,7 +126,7 @@ API keys are session configuration or environment variables (`OPENAI_API_KEY`, `
 4. Choose **1** to run without AI or **2** for optional local Ollama setup.
 5. Choose **Demo → Koordinasyon yöneticisi**, then **1** for the network dashboard or **9** to preview a shipment plan.
 
-The executable targets .NET Framework 4.8 on Windows. Optional first-time Ollama setup needs internet access and free disk space.
+The executable targets .NET Framework 4.8 on Windows. Optional first-time Ollama setup needs internet access and free disk space. Select **3** from the AFETNET startup menu to toggle the corporate and plain themes. The environment variable `AFETNET_TEMA=sade` starts in plain mode.
 
 ### Build in Visual Studio
 
