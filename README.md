@@ -55,8 +55,9 @@ The screenshots reproduce real Turkish console output obtained by executing the 
 | Planning | Research and model |
 | --- | --- |
 | [![Demand scenario](assets/screenshots/demand-scenario.png)](assets/screenshots/demand-scenario.png) | [![Supplier ranking](assets/screenshots/supplier-ranking.png)](assets/screenshots/supplier-ranking.png) |
-| Demand growth, ready stock, overdue deliveries and procurement gap | Weighted supplier scoring using sample offers |
-| [![Local AI](assets/screenshots/local-ai.png)](assets/screenshots/local-ai.png) | Local Ollama run with rule-based allocation and model commentary |
+| Demand growth, ready stock, overdue deliveries and procurement gap | Weighted supplier scoring using offline demo offers |
+| [![Local AI](assets/screenshots/local-ai.png)](assets/screenshots/local-ai.png) | [![Purchase preview](assets/screenshots/procurement-preview.png)](assets/screenshots/procurement-preview.png) |
+| Local model answering a current incident question | Confirmed purchase price, quantity and shipment date |
 
 ### Video walkthroughs
 
@@ -64,7 +65,7 @@ The screenshots reproduce real Turkish console output obtained by executing the 
 | --- | --- |
 | [Coordination workflow (MP4)](assets/videos/coordination-workflow.mp4) | Entry, center dashboard, incident, allocation, dispatch and multi-incident scenario |
 | [Logistics workflow (MP4)](assets/videos/logistics-workflow.mp4) | Center stocks, capacity, transfer, quarantine, overdue deliveries, finance and report |
-| [Assistant workflow (MP4)](assets/videos/assistant-workflow.mp4) | Rule-based allocation, demand scenario, team assignment, supplier score and local model |
+| [Assistant workflow (MP4)](assets/videos/assistant-workflow.mp4) | Rule-based allocation, demand scenario, team assignment, supplier score, purchase approval and local model |
 
 ## Features
 
@@ -72,11 +73,11 @@ The screenshots reproduce real Turkish console output obtained by executing the 
 | --- | --- |
 | Coordination | ANK, IST and IZM centers with separate stock records and a shared dashboard |
 | Incident management | Incident type, region, severity, population, incident priority and item requirements |
-| Inventory | Material catalogue, barcode lookup, warehouse receipt, shelf movements, stock counts, quarantine and value reports |
+| Inventory | Material catalogue, safe removal/archive, barcode lookup, warehouse receipt, shelf movements, stock counts, quarantine and value reports |
 | Logistics | Vehicle load capacity, sample distances, estimated fuel cost, inter-center transfer, incident dispatch, partial receipt, overdue tracking and cancellation |
 | Funding | Donations, manual expenses, transport costs, procurement commitments and available center budget |
 | Personnel | Field, warehouse and coordinator accounts, team expertise, availability, assignment and completion |
-| Procurement | Purchase orders, partial supplier delivery, supplier search, delayed-order alternatives and weighted scoring |
+| Procurement | Priced purchase orders, partial supplier delivery, online or demo offers, delayed-order alternatives and weighted scoring |
 | AI assistant | Offline operational summaries, allocation and team suggestions, demand scenarios and optional local/API model commentary |
 | Persistence | Shared XML file, separate demo and normal datasets, temporary-file replacement, backups and TXT reports |
 
@@ -111,7 +112,7 @@ Data is stored under `%LOCALAPPDATA%\AfetNet` by default. The `AFETNET_VERI_KLAS
 - **Rule-based planning** works without model or internet access. It recommends shipments from current needs and stock availability.
 - **Local Ollama** supports installed model selection.
 - **Compatible API** supports OpenAI or other Chat Completions endpoints using a user-provided key.
-- **Supplier research** uses optional Brave Search, compares visible offers within the same VAT group and scores suppliers using 40 points for price, 30 for delivery speed and 30 for delivery history.
+- **Supplier research** offers optional Brave Search and explicitly labeled offline demo offers, compares visible offers within the same VAT group and scores suppliers using 40 points for price, 30 for delivery speed and 30 for delivery history.
 - **Decision approval** separates suggestions from changes to stock, budgets and shipments. Model comments are advisory and can be inaccurate.
 
 API keys are session configuration or environment variables (`OPENAI_API_KEY`, `AFETNET_API_KEY`, `BRAVE_SEARCH_API_KEY`). Network plans, summaries and operational reports remain usable offline.
@@ -138,21 +139,21 @@ Open `AfetNet.sln` on Windows with the .NET Framework 4.8 targeting pack, build,
 | --- | --- |
 | Data types, constants, operators, conversions | Shipment quantities, decimal budgets, fuel estimates and menu parsing |
 | Conditionals, switch, loops | Role-based navigation, planning, allocation and numeric input |
-| Methods, return values and overloading | Center stock operations, inventory adjustments and report constructors |
+| Methods, return values and overloading | Center stock operations, priced and unpriced purchase-order overloads, inventory adjustments and report constructors |
 | Classes, objects, fields and constructors | Incident, center, vehicle, supply, team and shipment records |
 | Encapsulation and access modifiers | Stock and incident severity validation, protected base fields |
 | Static, readonly and const | Sample route matrix, fixed fuel price, report sequence and separator |
 | Inheritance and polymorphism | Abstract `StokHareketi`, concrete incoming and outgoing stock movements, virtual summary and overrides |
 | Abstraction and interfaces | `IVeriDeposu`, `IEkranaYaz`, `IDosyayaAktar` |
 | Method hiding and constructor chaining | `AfetAgRaporu`, base report constructor and overloaded report constructors |
-| Arrays, generic collections, foreach | Route matrix, lists of centers and incidents, dictionary allocation balances, `RaporTablosu<T>` |
+| Arrays, generic collections, foreach | Route matrix, lists of centers and incidents, safe catalogue addition/removal, dictionary allocation balances, `RaporTablosu<T>` |
 | Exception handling and file I/O | Custom business exception, conversion errors, XML storage, TXT reports, backups and atomic file replacement |
 
 ## Validation and scope
 
-The .NET Framework 4.8 Windows executable was built using reference assemblies. Its managed code was exercised on a local .NET host with isolated sample files. Checks covered multi-center allocation and direct transfers, partial receipt, cancellation, stock conservation, role restrictions, budget validation, quarantine, normal-mode login, simulations, report export and persistence. A real local Ollama response was also captured; supplier scoring was exercised with controlled sample offers.
+The .NET Framework 4.8 Windows executable was built using reference assemblies. Its managed code was exercised on a local .NET host with isolated sample files. The final check included **105** explicit assertions across console workflows (65), service and procurement rules (35), and compatible HTTP API behavior (5), plus the previous regression and text-audit suites. A real local Ollama response was exercised. Supplier scoring and the research callback were tested with controlled offers, and the Windows launcher’s Ollama asset names and SHA-256 hashes were matched against its official release. A live Brave Search request and a paid cloud provider were not exercised.
 
-Native execution of the Windows launcher on a physical Windows computer remains pending. The simulation is educational and does not make validated real-world disaster-response decisions.
+Native execution of the Windows launcher on a physical Windows computer remains pending. The simulation uses sample operational data and is intended for educational assessment.
 
 ## Development history
 
