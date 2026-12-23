@@ -14,7 +14,7 @@ using System.Threading;
 using System.Xml.Serialization;
 using System;
 
-namespace MagazaKontrol
+namespace AfetNet
 {
     internal static class Program
     {
@@ -23,105 +23,53 @@ namespace MagazaKontrol
             Console.OutputEncoding = new UTF8Encoding(false);
             CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("tr-TR");
             CultureInfo.CurrentUICulture = CultureInfo.CurrentCulture;
-
             try
             {
-                string klasor = Environment.GetEnvironmentVariable("MAGAZA_VERI_KLASORU");
+                string klasor = Environment.GetEnvironmentVariable("AFETNET_VERI_KLASORU");
                 if (string.IsNullOrWhiteSpace(klasor))
-                    klasor = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MagazaKontrol");
+                    klasor = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AfetNet");
                 if (args.Length == 0)
                 {
-                    AcilisMenusu(klasor);
-                    return 0;
+                    while (true)
+                    {
+                        Console.WriteLine("\nAFETNET | Afet Koordinasyon ve Lojistik");
+                        Console.WriteLine("[1] Normal kullanım  [2] Demo  [0] Çıkış");
+                        string secim = AfetMenu.Oku("Seçim");
+                        if (secim == "0") return 0;
+                        if (secim != "1" && secim != "2") { Console.WriteLine("Geçerli bir seçenek girin."); continue; }
+                        bool demo = secim == "2";
+                        Calistir(Path.Combine(klasor, demo ? "afet-demo.xml" : "afetnet.xml"), demo);
+                    }
                 }
-                bool analizDemosu = args.Contains("--analiz-demo");
-                bool demo = args.Contains("--demo") || analizDemosu;
-                string yol = VarsayilanYol(klasor, demo, analizDemosu);
+                bool ornek = args.Contains("--demo");
+                string yol = Path.Combine(klasor, ornek ? "afet-demo.xml" : "afetnet.xml");
                 for (int i = 0; i < args.Length; i++)
                 {
-                    if (args[i] == "--demo" || args[i] == "--analiz-demo") continue;
-                    if (args[i] == "--veri" && i + 1 < args.Length)
-                    {
-                        yol = args[++i];
-                        continue;
-                    }
-                    throw new IsKuraliException("Kullanım: MagazaKontrol [--demo | --analiz-demo] [--veri DOSYA]");
+                    if (args[i] == "--demo") continue;
+                    if (args[i] == "--veri" && i + 1 < args.Length) { yol = args[++i]; continue; }
+                    throw new IsKuraliException("Kullanım: AfetNet [--demo] [--veri DOSYA]");
                 }
-                Calistir(yol, demo, analizDemosu);
+                Calistir(yol, ornek);
                 return 0;
             }
             catch (EndOfStreamException) { return 0; }
             catch (IsKuraliException hata) { Console.WriteLine(hata.Message); }
-            catch (IOException) { Console.WriteLine("Veri dosyasına erişilemedi. Başka bir oturumun açık olup olmadığını kontrol edin."); }
+            catch (IOException) { Console.WriteLine("Veri dosyası kullanılıyor veya erişilemiyor."); }
             catch (UnauthorizedAccessException) { Console.WriteLine("Veri klasörüne erişim izni yok."); }
             return 1;
         }
 
-        private static void AcilisMenusu(string klasor)
+        private static void Calistir(string yol, bool demo)
         {
-            while (true)
-            {
-                Console.WriteLine("\nMAĞAZA KONTROL SİSTEMİ");
-                Console.WriteLine("[1] Normal kullanım   [2] Demo   [0] Çıkış");
-                string secim = AcilisSecimi();
-                if (secim == "0") return;
-                bool demo = secim == "2";
-                bool analiz = false;
-                if (demo)
-                {
-                    Console.WriteLine("[1] Mağaza işlemleri   [2] Analiz ve asistan   [0] Geri");
-                    string demoSecimi = AcilisSecimi();
-                    if (demoSecimi == "0") continue;
-                    if (demoSecimi != "1" && demoSecimi != "2")
-                    {
-                        Console.WriteLine("Listeden bir demo seçin.");
-                        continue;
-                    }
-                    analiz = demoSecimi == "2";
-                }
-                else if (secim != "1")
-                {
-                    Console.WriteLine("Ekrandaki numaralardan birini girin.");
-                    continue;
-                }
-                try { Calistir(VarsayilanYol(klasor, demo, analiz), demo, analiz); }
-                catch (IsKuraliException hata) { Console.WriteLine(hata.Message); }
-                catch (EndOfStreamException) { throw; }
-                catch (IOException) { Console.WriteLine("Veri dosyasına erişilemedi. Başka bir oturum açık olabilir."); }
-                catch (UnauthorizedAccessException) { Console.WriteLine("Veri klasörüne erişim izni yok."); }
-            }
-        }
-
-        private static string AcilisSecimi()
-        {
-            Console.Write("Seçim: ");
-            string girdi = Console.ReadLine();
-            if (girdi == null) throw new EndOfStreamException();
-            return girdi.Trim();
-        }
-
-        private static string VarsayilanYol(string klasor, bool demo, bool analiz)
-        {
-            return Path.Combine(klasor, analiz ? "analiz-demo.xml" : demo ? "demo.xml" : "magaza.xml");
-        }
-
-        private static void Calistir(string yol, bool demo, bool analiz)
-        {
-            yol = Path.GetFullPath(yol);
             using (DosyaDeposu depo = new DosyaDeposu(yol))
             {
-                Magaza magaza = new Magaza(depo, () => DateTime.Now, demo, analiz);
-                if (demo)
-                {
-                    Urun ornek = magaza.Oku().Urunler.FirstOrDefault();
-                    if (ornek != null) Console.WriteLine("Örnek ürün: " + ornek.Kod + " · " + ornek.Ad);
-                }
-                new KonsolMenu(magaza, yol, demo).Baslat();
+                AfetSistemi sistem = new AfetSistemi(depo, demo);
+                new AfetMenu(sistem, Path.GetFullPath(yol), demo).Baslat();
             }
         }
     }
 
-    public enum Rol { Kasiyer, Depocu, Yonetici }
+    public enum Rol { SahaGorevlisi, Depocu, Yonetici }
     public enum AyirmaDurumu { Acik, Satildi, Iptal, SuresiDoldu }
     public enum SayimDurumu { Bekliyor, Onaylandi, Reddedildi }
 
@@ -285,10 +233,16 @@ namespace MagazaKontrol
         public SayimDurumu Durum { get; set; }
     }
 
-    public sealed class MagazaVerisi
+    public sealed class AfetVerisi
     {
         public int Surum { get; set; } = 1;
         public int SonNumara { get; set; }
+        public List<AfetMerkezi> Merkezler { get; set; } = new List<AfetMerkezi>();
+        public List<AfetKaydi> Afetler { get; set; } = new List<AfetKaydi>();
+        public List<AfetSevkiyati> Sevkiyatlar { get; set; } = new List<AfetSevkiyati>();
+        public List<AfetButceKaydi> ButceHareketleri { get; set; } = new List<AfetButceKaydi>();
+        public List<AfetPersoneli> Ekipler { get; set; } = new List<AfetPersoneli>();
+        public List<AfetGorevi> Gorevler { get; set; } = new List<AfetGorevi>();
         public DateTime DemoZamani { get; set; }
         public List<Urun> Urunler { get; set; } = new List<Urun>();
         public List<HareketKaydi> Hareketler { get; set; } = new List<HareketKaydi>();
@@ -370,7 +324,7 @@ namespace MagazaKontrol
             return acilis + NakitSatis - NakitIade + KasaGiris - KasaCikis;
         }
 
-        public static OdemeOzeti Kasadan(MagazaVerisi veri, int kasaNo)
+        public static OdemeOzeti Kasadan(AfetVerisi veri, int kasaNo)
         {
             return new OdemeOzeti(veri.Fisler.Where(f => f.KasaNo == kasaNo),
                 veri.Iadeler.Where(i => i.KasaNo == kasaNo), veri.KasaHareketleri.Where(h => h.KasaNo == kasaNo));
@@ -500,7 +454,7 @@ namespace MagazaKontrol
             if (yeniRaf > kapasite)
                 throw new IsKuraliException("Rafta bu işlem için yeterli yer yok.");
             if (yeniRaf < 0 || yeniAyirma < 0 || yeniAyirma > yeniRaf)
-                throw new IsKuraliException("Satışa açık raf miktarı yetersiz veya aktif ayırma var.");
+                throw new IsKuraliException("Kullanılabilir raf miktarı yetersiz veya aktif ayırma var.");
 
             depo = (int)yeniDepo;
             raf = (int)yeniRaf;
@@ -539,6 +493,19 @@ namespace MagazaKontrol
         public MalKabul(int adet) : base(adet) { }
         public override string Tur { get { return "Mal kabulü"; } }
         public override void Uygula(Stok stok) { stok.Degistir(Adet, 0, 0, 0); }
+    }
+
+    public sealed class SevkiyatCikisi : StokHareketi
+    {
+        private readonly int depoAdedi;
+        public SevkiyatCikisi(int adet, int depoAdedi) : base(adet)
+        {
+            if (depoAdedi < 0 || depoAdedi > adet) throw new IsKuraliException("Geçersiz depo adedi.");
+            this.depoAdedi = depoAdedi;
+        }
+        public override string Tur { get { return "Sevkiyat çıkışı"; } }
+        public override void Uygula(Stok stok) { stok.Degistir(-depoAdedi, -(Adet - depoAdedi), 0, 0); }
+        public override string Ozet() { return string.Format("{0} adet depodan, {1} adet raftan", depoAdedi, Adet - depoAdedi); }
     }
 
     public sealed class RafAktarimi : StokHareketi
@@ -582,16 +549,16 @@ namespace MagazaKontrol
         public override string Ozet() { return string.Format("Sayım farkı: {0:+0;-0;0} adet", fark); }
     }
 
-    public sealed class Magaza
+    public sealed class MerkezIsletimi
     {
         private const int EnUzunAyirma = 1440;
         private readonly IVeriDeposu depo;
         private readonly Func<DateTime> saat;
         private readonly bool demo;
         private readonly object veriKilidi = new object();
-        private MagazaVerisi veri;
+        private AfetVerisi veri;
 
-        public Magaza(IVeriDeposu depo, Func<DateTime> saat, bool demo, bool analizDemosu)
+        public MerkezIsletimi(IVeriDeposu depo, Func<DateTime> saat, bool demo, bool analizDemosu)
         {
             this.depo = depo;
             this.saat = saat;
@@ -599,7 +566,7 @@ namespace MagazaKontrol
             veri = depo.Oku();
             if (veri == null)
             {
-                veri = demo ? DemoVerisi.Olustur(saat().Date.AddHours(9), analizDemosu) : new MagazaVerisi();
+                veri = demo ? DemoVerisi.Olustur(saat().Date.AddHours(9), analizDemosu) : new AfetVerisi();
                 depo.Kaydet(veri);
             }
             else if (demo != (veri.DemoZamani != default(DateTime)))
@@ -610,7 +577,7 @@ namespace MagazaKontrol
 
         public DateTime Simdi { get { lock (veriKilidi) return demo ? veri.DemoZamani : saat(); } }
 
-        public MagazaVerisi Oku()
+        public AfetVerisi Oku()
         {
             lock (veriKilidi)
             {
@@ -619,7 +586,7 @@ namespace MagazaKontrol
             }
         }
 
-        internal MagazaVerisi AsistanVerisiniOku(out DateTime zaman)
+        internal AfetVerisi AsistanVerisiniOku(out DateTime zaman)
         {
             lock (veriKilidi)
             {
@@ -642,7 +609,7 @@ namespace MagazaKontrol
         public void GorevliKaydet(Kullanici yapan, string ad, Rol rol, string pin)
         {
             Yetki(yapan, Rol.Yonetici);
-            if (demo || (rol != Rol.Kasiyer && rol != Rol.Depocu))
+            if (demo || (rol != Rol.SahaGorevlisi && rol != Rol.Depocu))
                 throw new IsKuraliException("Kasiyer veya depo görevlisi hesabı seçin.");
             Islem(() => PersonelEkle(ad, rol, pin));
         }
@@ -933,7 +900,7 @@ namespace MagazaKontrol
             bool aktarim = komut.Islem == "aktar";
             if (!aktarim && komut.Islem != "ayir" && komut.Islem != "mal_kabul" && komut.Islem != "satis")
                 throw new IsKuraliException("İsteği tek bir mağaza işlemi olarak yazın.");
-            Yetki(yapan, aktarim || komut.Islem == "mal_kabul" ? Rol.Depocu : Rol.Kasiyer);
+            Yetki(yapan, aktarim || komut.Islem == "mal_kabul" ? Rol.Depocu : Rol.SahaGorevlisi);
             SuresiDolanlariCoz();
 
             Urun urun = UrunBul(komut.Urun);
@@ -971,7 +938,7 @@ namespace MagazaKontrol
         private int OnaylananIslemiYap(Kullanici yapan, AsistanOnizlemesi onizleme,
             OdemeTuru odeme, decimal? alinan, decimal karmaNakit)
         {
-            Yetki(yapan, onizleme.Aktarim || onizleme.Islem == "mal_kabul" ? Rol.Depocu : Rol.Kasiyer);
+            Yetki(yapan, onizleme.Aktarim || onizleme.Islem == "mal_kabul" ? Rol.Depocu : Rol.SahaGorevlisi);
             SuresiDolanlariCoz();
             Urun urun = UrunBul(onizleme.UrunKodu);
             StokKaydi stok = urun.Stok;
@@ -1010,7 +977,7 @@ namespace MagazaKontrol
             return OtomatikRafAktar(yapan, 3, 30, "Yetkili otomatik raf turu").Select(x => x.Key + " · " + x.Value + " adet aktarıldı").ToList();
         }
 
-        internal static List<KeyValuePair<string, int>> OperasyonRafAdaylari(MagazaVerisi veri, DateTime zaman)
+        internal static List<KeyValuePair<string, int>> OperasyonRafAdaylari(AfetVerisi veri, DateTime zaman)
         {
             return SiraliRafPlani(veri, zaman, 6, int.MaxValue);
         }
@@ -1037,7 +1004,7 @@ namespace MagazaKontrol
             }
         }
 
-        private static List<KeyValuePair<string, int>> SiraliRafPlani(MagazaVerisi veri, DateTime simdi, int urunSiniri = 3, int adetSiniri = 30, List<string> sira = null)
+        private static List<KeyValuePair<string, int>> SiraliRafPlani(AfetVerisi veri, DateTime simdi, int urunSiniri = 3, int adetSiniri = 30, List<string> sira = null)
         {
             List<KeyValuePair<string, int>> plan = new List<KeyValuePair<string, int>>();
             int kalan = adetSiniri;
@@ -1058,7 +1025,7 @@ namespace MagazaKontrol
 
         public int Ayir(Kullanici yapan, string kod, string musteri, int adet, int dakika)
         {
-            Yetki(yapan, Rol.Kasiyer);
+            Yetki(yapan, Rol.SahaGorevlisi);
             Pozitif(dakika);
             if (dakika > EnUzunAyirma) throw new IsKuraliException("En fazla 1440 dakikalık ayırma yapılır.");
             SuresiDolanlariCoz();
@@ -1078,7 +1045,7 @@ namespace MagazaKontrol
 
         public void AyirmaIptal(Kullanici yapan, int no)
         {
-            Yetki(yapan, Rol.Kasiyer);
+            Yetki(yapan, Rol.SahaGorevlisi);
             SuresiDolanlariCoz();
             Islem(() =>
             {
@@ -1091,7 +1058,7 @@ namespace MagazaKontrol
         public Fis AyirmayiSat(Kullanici yapan, int no, OdemeTuru odeme = OdemeTuru.Nakit, decimal? alinan = null,
             decimal indirim = 0, decimal karmaNakit = 0)
         {
-            Yetki(yapan, Rol.Kasiyer);
+            Yetki(yapan, Rol.SahaGorevlisi);
             SuresiDolanlariCoz();
             return Islem(() =>
             {
@@ -1108,7 +1075,7 @@ namespace MagazaKontrol
         public Fis SatisYap(Kullanici yapan, Dictionary<string, int> sepet, OdemeTuru odeme = OdemeTuru.Nakit, decimal? alinan = null,
             decimal indirim = 0, decimal karmaNakit = 0)
         {
-            Yetki(yapan, Rol.Kasiyer);
+            Yetki(yapan, Rol.SahaGorevlisi);
             if (sepet.Count == 0) throw new IsKuraliException("Sepet boş.");
             SuresiDolanlariCoz();
             return Islem(() =>
@@ -1174,7 +1141,7 @@ namespace MagazaKontrol
 
         internal IadeKaydi IadeOnizle(Kullanici yapan, int fisNo, string kod, int adet, bool saglam)
         {
-            Yetki(yapan, Rol.Kasiyer);
+            Yetki(yapan, Rol.SahaGorevlisi);
             Pozitif(adet);
             lock (veriKilidi)
             {
@@ -1193,7 +1160,7 @@ namespace MagazaKontrol
 
         private IadeKaydi IadeyiKaydet(Kullanici yapan, int fisNo, string kod, int adet, bool saglam, IadeKaydi onizleme)
         {
-            Yetki(yapan, Rol.Kasiyer);
+            Yetki(yapan, Rol.SahaGorevlisi);
             Pozitif(adet);
             return Islem(() =>
             {
@@ -1243,14 +1210,14 @@ namespace MagazaKontrol
                 decimal.Round(satir.Tutar * adet / satir.Adet, 2, MidpointRounding.AwayFromZero);
         }
 
-        public static KasaOturumu AcikKasa(MagazaVerisi veri)
+        public static KasaOturumu AcikKasa(AfetVerisi veri)
         {
             return veri.KasaOturumlari.Find(k => !k.Kapanis.HasValue);
         }
 
         public int KasaAc(Kullanici yapan, decimal acilisParasi)
         {
-            Yetki(yapan, Rol.Kasiyer);
+            Yetki(yapan, Rol.SahaGorevlisi);
             KasadakiTutariDogrula(acilisParasi);
             return Islem(() =>
             {
@@ -1266,7 +1233,7 @@ namespace MagazaKontrol
 
         public decimal KasaKapat(Kullanici yapan, int no, decimal beklenen, decimal sayilan, string gerekce)
         {
-            Yetki(yapan, Rol.Kasiyer);
+            Yetki(yapan, Rol.SahaGorevlisi);
             KasadakiTutariDogrula(sayilan);
             return Islem(() =>
             {
@@ -1286,13 +1253,13 @@ namespace MagazaKontrol
 
         public int KasaHareketiYap(Kullanici yapan, int kasaNo, KasaHareketTuru tur, decimal tutar, string gerekce)
         {
-            Yetki(yapan, Rol.Kasiyer);
+            Yetki(yapan, Rol.SahaGorevlisi);
             return Islem(() => KasaHareketiniKaydet(yapan, kasaNo, tur, tutar, gerekce, 0));
         }
 
         public int KasaHareketiniDuzelt(Kullanici yapan, int kasaNo, int hareketNo, string gerekce)
         {
-            Yetki(yapan, Rol.Kasiyer);
+            Yetki(yapan, Rol.SahaGorevlisi);
             return Islem(() =>
             {
                 KasaNakitHareketi ilk = veri.KasaHareketleri.Find(h => h.KasaNo == kasaNo && h.No == hareketNo);
@@ -1480,7 +1447,7 @@ namespace MagazaKontrol
 
         private T KilitliIslem<T>(Func<T> degisiklik)
         {
-            MagazaVerisi once = veri;
+            AfetVerisi once = veri;
             veri = depo.Oku();
             bool kaydedildi = false;
             try
@@ -1522,13 +1489,13 @@ namespace MagazaKontrol
 
     public interface IVeriDeposu
     {
-        MagazaVerisi Oku();
-        void Kaydet(MagazaVerisi veri);
+        AfetVerisi Oku();
+        void Kaydet(AfetVerisi veri);
     }
 
     public sealed class DosyaDeposu : IVeriDeposu, IDisposable
     {
-        private static readonly XmlSerializer Serilestirici = new XmlSerializer(typeof(MagazaVerisi));
+        private static readonly XmlSerializer Serilestirici = new XmlSerializer(typeof(AfetVerisi));
         private readonly string yol;
         private readonly FileStream kilit;
 
@@ -1539,13 +1506,13 @@ namespace MagazaKontrol
             kilit = new FileStream(this.yol + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
         }
 
-        public MagazaVerisi Oku()
+        public AfetVerisi Oku()
         {
             try
             {
                 using (FileStream dosya = File.OpenRead(yol))
                 {
-                    MagazaVerisi veri = (MagazaVerisi)Serilestirici.Deserialize(dosya);
+                    AfetVerisi veri = (AfetVerisi)Serilestirici.Deserialize(dosya);
                     if (veri == null || veri.Surum != 1)
                         throw new IsKuraliException("Veri dosyasının sürümü desteklenmiyor.");
                     return veri;
@@ -1561,7 +1528,7 @@ namespace MagazaKontrol
             }
         }
 
-        public void Kaydet(MagazaVerisi veri)
+        public void Kaydet(AfetVerisi veri)
         {
             string gecici = yol + ".tmp";
             try
@@ -1583,7 +1550,7 @@ namespace MagazaKontrol
             }
         }
 
-        public static void YedekKaydet(MagazaVerisi veri, string yol)
+        public static void YedekKaydet(AfetVerisi veri, string yol)
         {
             string gecici = yol + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try
@@ -1664,7 +1631,7 @@ namespace MagazaKontrol
 
         public string Ozet()
         {
-            return "Mağaza raporu | " + Tarih.ToString("dd.MM.yyyy");
+            return "Operasyon raporu | " + Tarih.ToString("dd.MM.yyyy");
         }
     }
 
@@ -1685,7 +1652,7 @@ namespace MagazaKontrol
             Ayirac = new string('-', 42);
         }
 
-        public GunSonuRaporu(MagazaVerisi veri, DateTime tarih) : base(tarih)
+        public GunSonuRaporu(AfetVerisi veri, DateTime tarih) : base(tarih)
         {
             GunSonuVerisi satis = new GunSonuVerisi(veri, tarih);
             fisSayisi = satis.Fisler.Count;
@@ -1761,7 +1728,7 @@ namespace MagazaKontrol
         public bool VeriYeterli { get { return SatisYapilanGun >= AsgariSatisGunu; } }
         public decimal GunlukOrtalama { get { return (decimal)SatilanAdet / IncelemeGunu; } }
         public decimal KarsilamaGunu { get { return Kullanilabilir / GunlukOrtalama; } }
-        public int RafOnerisi { get { return Magaza.RafOnerisi(Urun); } }
+        public int RafOnerisi { get { return MerkezIsletimi.RafOnerisi(Urun); } }
 
         public int RiskSirasi
         {
@@ -1799,7 +1766,7 @@ namespace MagazaKontrol
 
     public static class StokAnalisti
     {
-        public static List<StokAnalizi> Incele(MagazaVerisi veri, DateTime tarih)
+        public static List<StokAnalizi> Incele(AfetVerisi veri, DateTime tarih)
         {
             DateTime bugun = tarih.Date;
             DateTime ilkGun = bugun.AddDays(-StokAnalizi.IncelemeGunu);
@@ -1896,7 +1863,7 @@ namespace MagazaKontrol
         public readonly OdemeOzeti Odemeler;
         public decimal Net { get { return Brut - Indirim - Iade; } }
 
-        public GunSonuVerisi(MagazaVerisi veri, DateTime tarih)
+        public GunSonuVerisi(AfetVerisi veri, DateTime tarih)
         {
             Tarih = tarih.Date;
             Fisler = veri.Fisler.Where(f => f.Zaman.Date == Tarih).ToList();
@@ -1923,7 +1890,7 @@ namespace MagazaKontrol
         public readonly List<string> SatisBilgileri;
         public readonly List<string> Oncelikler;
 
-        public GunSonuDegerlendirmesi(MagazaVerisi veri, DateTime satisTarihi, DateTime simdi)
+        public GunSonuDegerlendirmesi(AfetVerisi veri, DateTime satisTarihi, DateTime simdi)
         {
             Satis = new GunSonuVerisi(veri, satisTarihi);
             Yarin = simdi.Date.AddDays(1);
@@ -1964,11 +1931,11 @@ namespace MagazaKontrol
             Oncelikler = YarinIcinHazirla(veri, simdi, Yarin);
         }
 
-        private static List<string> YarinIcinHazirla(MagazaVerisi veri, DateTime simdi, DateTime yarin)
+        private static List<string> YarinIcinHazirla(AfetVerisi veri, DateTime simdi, DateTime yarin)
         {
             List<string> isler = new List<string>();
             List<StokAnalizi> analizler = StokAnalisti.Incele(veri, simdi);
-            KasaOturumu acik = Magaza.AcikKasa(veri);
+            KasaOturumu acik = MerkezIsletimi.AcikKasa(veri);
             if (acik != null)
                 isler.Add(string.Format("Kasiyer: Kasa #{0} açık. Çıkıştan önce sayımı tamamla.", acik.No));
             KasaOturumu farkli = veri.KasaOturumlari.Where(k => k.Kapanis.HasValue && k.Kapanis.Value.Date == simdi.Date &&
@@ -2016,7 +1983,7 @@ namespace MagazaKontrol
             Geciken = geciken;
         }
 
-        public static List<TalepSenaryosu> Hesapla(MagazaVerisi veri, DateTime zaman, int gun, decimal yuzde)
+        public static List<TalepSenaryosu> Hesapla(AfetVerisi veri, DateTime zaman, int gun, decimal yuzde)
         {
             if (gun < 1 || gun > StokAnalizi.EnUzunSenaryo || yuzde < -100 || yuzde > 1000)
                 throw new IsKuraliException("Senaryo süresi 1–30 gün, talep değişimi %-100 ile %1000 arasında olmalı.");
@@ -2052,7 +2019,7 @@ namespace MagazaKontrol
             Neden = neden;
         }
 
-        public static List<VardiyaIsi> Hazirla(MagazaVerisi veri, DateTime zaman)
+        public static List<VardiyaIsi> Hazirla(AfetVerisi veri, DateTime zaman)
         {
             List<StokAnalizi> analizler = StokAnalisti.Incele(veri, zaman);
             List<VardiyaIsi> isler = new List<VardiyaIsi>();
@@ -2194,7 +2161,7 @@ namespace MagazaKontrol
                     return new AsistanKomutu { Islem = "sayim", Urun = sayim.Groups["kod"].Value, Sayilan = sayilan };
                 }
             }
-            if (rol == Rol.Kasiyer)
+            if (rol == Rol.SahaGorevlisi)
             {
                 Match ayirma = Ayir.Match(istek);
                 if (ayirma.Success)
@@ -2225,17 +2192,17 @@ namespace MagazaKontrol
             return null;
         }
 
-        public static string StokSorusu(string soru, MagazaVerisi veri)
+        public static string StokSorusu(string soru, AfetVerisi veri)
         {
             Match eslesme = Stok.Match(soru);
             if (!eslesme.Success) return null;
-            string kod = Magaza.KodDuzenle(eslesme.Groups["kod"].Value);
+            string kod = MerkezIsletimi.KodDuzenle(eslesme.Groups["kod"].Value);
             Urun urun = veri.Urunler.Find(u => u.Kod == kod && u.Aktif);
             if (urun == null) throw new IsKuraliException("Uygun ürün bulunamadı.");
             return string.Format("{0} {1} | {2}", urun.Kod, urun.Ad, urun.Stok);
         }
 
-        internal static string HizliBilgi(string soru, MagazaVerisi veri, DateTime zaman, Kullanici kullanici)
+        internal static string HizliBilgi(string soru, AfetVerisi veri, DateTime zaman, Kullanici kullanici)
         {
             Match butce = Butce.Match(soru);
             if (butce.Success)
@@ -2250,7 +2217,7 @@ namespace MagazaKontrol
             if (kampanya.Success)
             {
                 if (kullanici.Rol != Rol.Yonetici) throw new IsKuraliException("Kampanya maliyeti yalnızca yönetici tarafından incelenebilir.");
-                string kod = Magaza.KodDuzenle(kampanya.Groups["kod"].Value);
+                string kod = MerkezIsletimi.KodDuzenle(kampanya.Groups["kod"].Value);
                 Urun urun = veri.Urunler.Find(u => u.Aktif && u.Kod == kod);
                 if (urun == null) throw new IsKuraliException("Uygun ürün bulunamadı.");
                 decimal yuzde = decimal.Parse(kampanya.Groups["yuzde"].Value.Replace(',', '.'), CultureInfo.InvariantCulture);
@@ -2261,7 +2228,7 @@ namespace MagazaKontrol
             string[] parcalar = soru.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
             if (parcalar.Length == 2 && string.Equals(parcalar[0], "fiyat", StringComparison.OrdinalIgnoreCase))
             {
-                string kod = Magaza.KodDuzenle(parcalar[1]);
+                string kod = MerkezIsletimi.KodDuzenle(parcalar[1]);
                 Urun urun = veri.Urunler.Find(u => u.Aktif && u.Kod == kod);
                 if (urun == null) throw new IsKuraliException("Uygun ürün bulunamadı.");
                 return string.Format("{0} {1} | Satış fiyatı {2:N2} TL | Satışa açık {3} adet", kod, urun.Ad, urun.SatisFiyati, urun.Stok.SatisaAcik);
@@ -2274,11 +2241,11 @@ namespace MagazaKontrol
                             a.Urun.Kod, a.Urun.Ad, a.Risk, a.Kullanilabilir, a.RafOnerisi)), "Kritik ürün görünmüyor.");
                 case "gorevler":
                 case "görevler":
-                    string rol = kullanici.Rol == Rol.Kasiyer ? "Kasiyer" : "Depo görevlisi";
+                    string rol = kullanici.Rol == Rol.SahaGorevlisi ? "Kasiyer" : "Depo görevlisi";
                     return ListeYaz(VardiyaIsi.Hazirla(veri, zaman).Where(i => kullanici.Rol == Rol.Yonetici || i.Sorumlu == rol)
                         .Select(i => i.Gorev + " · " + i.Neden), "Öncelikli görev görünmüyor.");
                 case "teslimler":
-                    if (kullanici.Rol == Rol.Kasiyer) throw new IsKuraliException("Teslimat bilgisi depo ve yönetici menüsünde açılır.");
+                    if (kullanici.Rol == Rol.SahaGorevlisi) throw new IsKuraliException("Teslimat bilgisi depo ve yönetici menüsünde açılır.");
                     return ListeYaz(veri.TedarikSiparisleri.Where(s => s.Kalan > 0).OrderBy(s => s.TeslimTarihi).Take(10)
                         .Select(s => string.Format("#{0} {1} · Kalan {2} · {3:dd.MM.yyyy}{4}", s.No, s.UrunKodu, s.Kalan,
                             s.TeslimTarihi, s.TeslimTarihi.Date < zaman.Date ? " · Gecikti" : "")), "Açık teslimat bulunmuyor.");
@@ -2288,7 +2255,7 @@ namespace MagazaKontrol
                         .Select(a => string.Format("#{0} {1} · {2} adet · Bitiş {3:dd.MM HH:mm}", a.No, a.UrunKodu, a.Adet, a.Bitis)), "Açık ayırma bulunmuyor.");
                 case "kasa":
                     if (kullanici.Rol == Rol.Depocu) throw new IsKuraliException("Kasa bilgisi kasiyer ve yönetici menüsünde açılır.");
-                    KasaOturumu kasa = Magaza.AcikKasa(veri);
+                    KasaOturumu kasa = MerkezIsletimi.AcikKasa(veri);
                     if (kasa == null) return "Açık kasa yok.";
                     OdemeOzeti ozet = OdemeOzeti.Kasadan(veri, kasa.No);
                     return string.Format("Kasa #{0} | Beklenen nakit {1:N2} TL · Nakit satış {2:N2} TL · Kart satış {3:N2} TL",
@@ -2303,7 +2270,7 @@ namespace MagazaKontrol
             }
         }
 
-        internal static List<Urun> ButceyeUygunUrunler(MagazaVerisi veri, decimal butce, int adet, string arama)
+        internal static List<Urun> ButceyeUygunUrunler(AfetVerisi veri, decimal butce, int adet, string arama)
         {
             if (butce <= 0 || adet <= 0) throw new IsKuraliException("Bütçe ve adet pozitif olmalı.");
             CompareInfo karsilastir = CultureInfo.CurrentCulture.CompareInfo;
@@ -2497,13 +2464,23 @@ namespace MagazaKontrol
             this.iptal = iptal;
         }
 
+        public string AfetYorumla(string ozeti, string soru)
+        {
+            if (soru.Length > 500) throw new IsKuraliException("Soru en fazla 500 karakter olabilir.");
+            return YanitiAl(new List<Mesaj>
+            {
+                new Mesaj { Rol = "system", Icerik = "AFETNET eğitim simülasyonu için Türkçe lojistik asistanısın. Merkezler kaynak deposudur; afet bölgeleri alıcıdır. Merkezlerdeki depo miktarlarını afet ihtiyacı gibi yorumlama. Yalnızca AFET ve İHTİYAÇ kayıtlarında belirtilen ihtiyaçların yerini ve miktarını kullan. Plan satırları öneridir, henüz kaydedilmemiştir. Kesin saha talimatı verme veya işlem yaptığını söyleme. Veride olmayan olayı ya da miktarı üretme. Öncelik, stok, bütçe ve veri eksiklerini kısa maddelerle açıkla.\n" + ozeti },
+                new Mesaj { Rol = "user", Icerik = soru }
+            }, false, null, 420);
+        }
+
         public void BaglantiyiYenile()
         {
             modelAdi = null;
             gecmis.Clear();
         }
 
-        public static List<string> VardiyaOzeti(MagazaVerisi veri, DateTime zaman)
+        public static List<string> VardiyaOzeti(AfetVerisi veri, DateTime zaman)
         {
             List<StokAnalizi> analizler = StokAnalisti.Incele(veri, zaman);
             GunSonuVerisi satis = new GunSonuVerisi(veri, zaman);
@@ -2519,7 +2496,7 @@ namespace MagazaKontrol
                     veri.TedarikSiparisleri.Count(s => s.Kalan > 0),
                     veri.TedarikSiparisleri.Count(s => s.Kalan > 0 && s.TeslimTarihi.Date < zaman.Date))
             };
-            KasaOturumu kasa = Magaza.AcikKasa(veri);
+            KasaOturumu kasa = MerkezIsletimi.AcikKasa(veri);
             if (kasa != null)
             {
                 OdemeOzeti odeme = OdemeOzeti.Kasadan(veri, kasa.No);
@@ -2546,12 +2523,12 @@ namespace MagazaKontrol
             return satirlar;
         }
 
-        public void Sor(string soru, MagazaVerisi veri, DateTime zaman, Action<string> parcayiYaz)
+        public void Sor(string soru, AfetVerisi veri, DateTime zaman, Action<string> parcayiYaz)
         {
             Sor(soru, veri, zaman, Rol.Yonetici, parcayiYaz);
         }
 
-        internal void Sor(string soru, MagazaVerisi veri, DateTime zaman, Rol rol, Action<string> parcayiYaz)
+        internal void Sor(string soru, AfetVerisi veri, DateTime zaman, Rol rol, Action<string> parcayiYaz)
         {
             if (soru.Length > 500) throw new IsKuraliException("Soruyu 500 karakterin altında tutun.");
             Mesaj kullanici = new Mesaj { Rol = "user", Icerik = soru };
@@ -2567,7 +2544,7 @@ namespace MagazaKontrol
             if (gecmis.Count > EnFazlaGecmisMesaji) gecmis.RemoveRange(0, 2);
         }
 
-        private static string PersonelTalimat(MagazaVerisi veri, DateTime zaman, string soru, Rol rol)
+        private static string PersonelTalimat(AfetVerisi veri, DateTime zaman, string soru, Rol rol)
         {
             bool depo = rol == Rol.Depocu;
             var metin = new StringBuilder(depo ? "Depo görevlisine destek ol." : "Kasiyere müşteri ve ürün bilgisi konusunda destek ol.");
@@ -2576,7 +2553,7 @@ namespace MagazaKontrol
             foreach (Urun urun in veri.Urunler.Where(u => u.Aktif).OrderByDescending(u => SorudaVar(soru, u)).ThenBy(u => u.Kod).Take(EnFazlaUrun))
             {
                 metin.AppendFormat("{0} {1} | kategori {2} | satışa açık {3}", urun.Kod, urun.Ad, urun.Kategori, urun.Stok.SatisaAcik);
-                if (depo) metin.AppendFormat(" | depo {0} | fiziksel raf {1}/{2} | raf önerisi {3}", urun.Stok.Depo, urun.Stok.Raf, urun.Kapasite, Magaza.RafOnerisi(urun));
+                if (depo) metin.AppendFormat(" | depo {0} | fiziksel raf {1}/{2} | raf önerisi {3}", urun.Stok.Depo, urun.Stok.Raf, urun.Kapasite, MerkezIsletimi.RafOnerisi(urun));
                 else metin.AppendFormat(" | fiyat {0:N2} TL", urun.SatisFiyati);
                 metin.AppendLine();
             }
@@ -2612,10 +2589,10 @@ namespace MagazaKontrol
             foreach (int i in ilkUc) parcayiYaz(string.Format("{0}. {1}\n", no++, rapor.Oncelikler[i - 1]));
         }
 
-        public AsistanKomutu KomutHazirla(string istek, Rol rol, MagazaVerisi veri)
+        public AsistanKomutu KomutHazirla(string istek, Rol rol, AfetVerisi veri)
         {
             if (istek.Length > 500) throw new IsKuraliException("İsteği 500 karakterin altında tutun.");
-            if (rol != Rol.Depocu && rol != Rol.Kasiyer && rol != Rol.Yonetici)
+            if (rol != Rol.Depocu && rol != Rol.SahaGorevlisi && rol != Rol.Yonetici)
                 throw new IsKuraliException("Bu rol için işlem taslağı açılamaz.");
 
             StringBuilder talimat = new StringBuilder();
@@ -2626,7 +2603,7 @@ namespace MagazaKontrol
                 case Rol.Depocu:
                     talimat.AppendLine("Yalnızca aktar (depodan rafa), mal_kabul (depoya ürün girişi), teslim (açık siparişin teslimi; numara sipariş numarası) veya sayim (fiziksel raf sayımı; sayilan yazılmış adet, sıfır geçerli, eksikse null). Rafı tamamla isteğinde rafi_tamamla=true; rakam verilmediyse adet 0.");
                     break;
-                case Rol.Kasiyer:
+                case Rol.SahaGorevlisi:
                     talimat.AppendLine("Yalnızca ayir, satis veya iade. İadede numara fiş numarasıdır, urun ve adet zorunlu; durum yalnızca açıkça belirtilirse saglam veya hasarli. Ödeme sonra seçilir. Ayırma süresini dakikaya çevir, eksik bilgiyi tahmin etme.");
                     break;
                 case Rol.Yonetici:
@@ -2885,7 +2862,7 @@ namespace MagazaKontrol
             }, false, null, 240);
         }
 
-        private static string Talimat(MagazaVerisi veri, DateTime zaman, string soru)
+        private static string Talimat(AfetVerisi veri, DateTime zaman, string soru)
         {
             StringBuilder metin = new StringBuilder();
             metin.AppendLine("Mağaza yöneticisinin yardımcısısın. Türkçe ve en fazla 4 kısa cümle yaz.");
@@ -3045,17 +3022,96 @@ namespace MagazaKontrol
 
     public sealed class KonsolMenu
     {
-        private readonly Magaza magaza;
+        private readonly MerkezIsletimi magaza;
         private readonly string klasor;
         private readonly string veriYolu;
         private readonly bool demo;
 
-        public KonsolMenu(Magaza magaza, string veriYolu, bool demo)
+        public KonsolMenu(MerkezIsletimi magaza, string veriYolu, bool demo)
         {
             this.magaza = magaza;
             this.veriYolu = veriYolu;
             klasor = Path.GetDirectoryName(veriYolu);
             this.demo = demo;
+        }
+
+        internal void AfetDepoOturumu(Kullanici kullanici)
+        {
+            AsistanBaglantisi baglanti = new AsistanBaglantisi();
+            using (var operasyon = new OperasyonAsistani(magaza, kullanici))
+            using (var asistan = new YerelAsistan(baglanti))
+            {
+                while (true)
+                {
+                    Console.WriteLine("\nMERKEZ DEPOSU | " + kullanici.Ad);
+                    Console.WriteLine("[1] Malzemeler  [2] Barkod / malzeme kartı");
+                    if (kullanici.Rol == Rol.Depocu)
+                        Console.WriteLine("[3] Mal kabul  [4] Raf aktarımı  [5] Sayım  [6] Tedarik teslimi  [7] Toplu sayım  [8] Kapasite  [9] Raf önerileri");
+                    if (kullanici.Rol == Rol.Yonetici)
+                        Console.WriteLine("[3] Malzeme ekle  [4] Sayımlar  [5] Sayım kararı  [6] Tedarik siparişleri  [7] Hareketler  [8] Stok değeri  [9] Barkod tanımla");
+                    if (kullanici.Rol == Rol.Yonetici)
+                        Console.WriteLine("[10] Tedarik araştırması  [11] Geciken siparişler  [12] Model ayarı  [13] Piyasa araştırması");
+                    Console.WriteLine("[0] Merkez ağına dön");
+                    try
+                    {
+                        string secim = Oku("Seçim");
+                        if (secim == "0") return;
+                        if (secim == "1" || secim == "2")
+                        {
+                            string arama = Oku("Kod, ad, kategori, barkod (tümü için Enter)");
+                            var tablo = new RaporTablosu<Urun>(new[] { "Kod", "Malzeme", "Depo", "Raf", "Karantina", "Maliyet", "Barkod" },
+                                u => new[] { u.Kod, u.Ad, u.Stok.Depo.ToString(), u.Stok.Raf.ToString(), u.Stok.Karantina.ToString(),
+                                    u.AlisFiyati.ToString("N2"), u.Barkod ?? "-" });
+                            tablo.Yaz(UrunAra(magaza.Oku().Urunler, arama));
+                        }
+                        else if (kullanici.Rol == Rol.Depocu)
+                        {
+                            switch (secim)
+                            {
+                                case "3": DepoMenusu(kullanici, 2); break;
+                                case "4": DepoMenusu(kullanici, 3); break;
+                                case "5": DepoMenusu(kullanici, 5); break;
+                                case "6": TedarikMenusu(kullanici); break;
+                                case "7": TopluSayim(kullanici); break;
+                                case "8": RafKapasiteOzeti(); break;
+                                case "9": RafOnerileri(kullanici); break;
+                                default: Console.WriteLine("Geçersiz seçim."); break;
+                            }
+                        }
+                        else if (kullanici.Rol == Rol.Yonetici)
+                        {
+                            switch (secim)
+                            {
+                                case "3":
+                                    string kod = UrunKodu();
+                                    string ad = Oku("Malzeme adı");
+                                    string kategori = Oku("Kategori");
+                                    decimal maliyet = Para("Birim maliyet");
+                                    int kapasite = Sayi("Raf kapasitesi");
+                                    int alt = Sayi("Raf alt sınırı");
+                                    int hedef = Sayi("Raf hedefi");
+                                    magaza.UrunEkle(kullanici, new Urun(kod, ad, kategori, maliyet, Math.Max(0.01m, maliyet), kapasite, alt, hedef));
+                                    Console.WriteLine("Malzeme kaydedildi."); break;
+                                case "4": SayimlariYaz(); break;
+                                case "5": YoneticiMenusu(kullanici, 6, baglanti); break;
+                                case "6": TedarikMenusu(kullanici); break;
+                                case "7": HareketleriYaz(); break;
+                                case "8": StokDegerOzeti(); break;
+                                case "9": YoneticiMenusu(kullanici, 16, baglanti); break;
+                                case "10": ArastirmaliTedarik(kullanici, operasyon); break;
+                                case "11": SiparisTakibi(kullanici, operasyon); break;
+                                case "12": ModelAyarla(asistan, baglanti); break;
+                                case "13": PiyasaArastir(asistan, baglanti); break;
+                                default: Console.WriteLine("Geçersiz seçim."); break;
+                            }
+                        }
+                        else Console.WriteLine("Bu işlem için yetkiniz yok.");
+                    }
+                    catch (FormatException) { Console.WriteLine("Sayı biçimi hatalı."); }
+                    catch (OverflowException) { Console.WriteLine("Sayı çok büyük."); }
+                    catch (IsKuraliException e) { Console.WriteLine(e.Message); }
+                }
+            }
         }
 
         public void Baslat()
@@ -3128,7 +3184,7 @@ namespace MagazaKontrol
         {
             switch (secim)
             {
-                case 1: return new Kullanici("Kasiyer", Rol.Kasiyer);
+                case 1: return new Kullanici("Kasiyer", Rol.SahaGorevlisi);
                 case 2: return new Kullanici("Depo görevlisi", Rol.Depocu);
                 case 3: return new Kullanici("Yönetici", Rol.Yonetici);
                 default: return null;
@@ -3139,7 +3195,7 @@ namespace MagazaKontrol
         {
             switch (rol)
             {
-                case Rol.Kasiyer: return "Kasiyer";
+                case Rol.SahaGorevlisi: return "Kasiyer";
                 case Rol.Depocu: return "Depo görevlisi";
                 default: return "Yönetici";
             }
@@ -3185,7 +3241,7 @@ namespace MagazaKontrol
                     }
                     switch (kullanici.Rol)
                     {
-                        case Rol.Kasiyer: KasiyerMenusu(kullanici, secim); break;
+                        case Rol.SahaGorevlisi: KasiyerMenusu(kullanici, secim); break;
                         case Rol.Depocu: DepoMenusu(kullanici, secim); break;
                         case Rol.Yonetici: YoneticiMenusu(kullanici, secim, baglanti); break;
                     }
@@ -3206,7 +3262,7 @@ namespace MagazaKontrol
             List<string> secenekler = new List<string>();
             switch (kullanici.Rol)
             {
-                case Rol.Kasiyer:
+                case Rol.SahaGorevlisi:
                     secenekler.AddRange(new[] { "[1] Ürünler", "[2] Satış", "[3] Ayırma", "[4] Ayırmalar",
                         "[5] Ayrılanı sat", "[6] Ayırmayı iptal et", "[7] İade", "[16] Barkodla hızlı satış", "[18] Kasa aç / say", "[20] Fiş bul / kaydet", "[21] İade önizlemesi", "[22] Ürün kartı", "[24] Müşteri ayırma bul", "[25] Alışveriş danışmanı" });
                     break;
@@ -3231,7 +3287,7 @@ namespace MagazaKontrol
 
         private void DurumPaneli(Kullanici kullanici, bool operasyonAcik)
         {
-            MagazaVerisi veri = magaza.Oku();
+            AfetVerisi veri = magaza.Oku();
             DateTime zaman = magaza.Simdi;
             BaslikYaz("DURUM PANELİ · " + RolAdi(kullanici.Rol));
             Console.WriteLine("{0:dd.MM.yyyy HH:mm} | Operasyon merkezi: {1}", zaman, operasyonAcik ? "Açık" : "Kapalı");
@@ -3239,17 +3295,17 @@ namespace MagazaKontrol
             {
                 foreach (string satir in YerelAsistan.VardiyaOzeti(veri, zaman)) Console.WriteLine(satir);
             }
-            else if (kullanici.Rol == Rol.Kasiyer)
+            else if (kullanici.Rol == Rol.SahaGorevlisi)
             {
                 List<Fis> satislar = veri.Fisler.Where(f => f.Zaman.Date == zaman.Date && f.Kasiyer == kullanici.Ad).ToList();
                 Console.WriteLine("Bugünkü satışlarınız: {0} fiş · {1:N2} TL", satislar.Count, satislar.Sum(f => f.Toplam));
-                KasaOturumu kasa = Magaza.AcikKasa(veri);
+                KasaOturumu kasa = MerkezIsletimi.AcikKasa(veri);
                 Console.WriteLine(kasa == null ? "Kasa açık değil. [18] ile kasa açabilirsiniz." : "Kasa açık · #" + kasa.No);
                 Console.WriteLine("Açık ayırmalar: " + veri.Ayirmalar.Count(a => a.Durum == AyirmaDurumu.Acik));
             }
             else
             {
-                Console.WriteLine("Raf aktarımı önerilen ürün: " + veri.Urunler.Count(u => Magaza.RafOnerisi(u) > 0));
+                Console.WriteLine("Raf aktarımı önerilen ürün: " + veri.Urunler.Count(u => MerkezIsletimi.RafOnerisi(u) > 0));
                 Console.WriteLine("Beklenen teslim: {0} | Geciken: {1}", veri.TedarikSiparisleri.Count(s => s.Kalan > 0),
                     veri.TedarikSiparisleri.Count(s => s.Kalan > 0 && s.TeslimTarihi.Date < zaman.Date));
             }
@@ -3455,8 +3511,8 @@ namespace MagazaKontrol
 
         private void TedarikTaslagi(Kullanici yapan, AsistanKomutu komut)
         {
-            string kod = string.IsNullOrWhiteSpace(komut.Urun) ? UrunKodu() : Magaza.KodDuzenle(komut.Urun);
-            MagazaVerisi veri = magaza.Oku();
+            string kod = string.IsNullOrWhiteSpace(komut.Urun) ? UrunKodu() : MerkezIsletimi.KodDuzenle(komut.Urun);
+            AfetVerisi veri = magaza.Oku();
             StokAnalizi analiz = StokAnalisti.Incele(veri, magaza.Simdi).Find(a => a.Urun.Kod == kod);
             if (analiz == null) throw new IsKuraliException("Uygun ürün bulunamadı.");
 
@@ -3467,7 +3523,7 @@ namespace MagazaKontrol
             if (durum.OnerilenSiparis.HasValue)
                 Console.WriteLine("3 gün içinde beklenen {0} adet. Önerilen yeni sipariş: {1:0} adet.", durum.ZamanindaBeklenen, oneri);
             else
-                Console.WriteLine("Yeni sipariş hesabı için satış geçmişi yetersiz.");
+                Console.WriteLine("Otomatik miktar için hareket geçmişi yetersiz; ihtiyaç planını kontrol edin.");
 
             int adet = komut.Adet;
             if (adet == 0)
@@ -3508,7 +3564,7 @@ namespace MagazaKontrol
             int rol = Sayi("Personel rolü");
             if (rol == 0) return;
             if (rol != 1 && rol != 2) throw new IsKuraliException("Listeden bir personel rolü seçin.");
-            magaza.GorevliKaydet(yapan, ad, rol == 1 ? Rol.Kasiyer : Rol.Depocu, YeniPin());
+            magaza.GorevliKaydet(yapan, ad, rol == 1 ? Rol.SahaGorevlisi : Rol.Depocu, YeniPin());
             Console.WriteLine("Personel hesabı oluşturuldu. Yeni hesap giriş listesinde görünecek.");
         }
 
@@ -3930,8 +3986,8 @@ namespace MagazaKontrol
 
         private void KasaMenusu(Kullanici yapan)
         {
-            MagazaVerisi veri = magaza.Oku();
-            KasaOturumu kasa = Magaza.AcikKasa(veri);
+            AfetVerisi veri = magaza.Oku();
+            KasaOturumu kasa = MerkezIsletimi.AcikKasa(veri);
             BaslikYaz("KASA KONTROLÜ");
             decimal beklenen = 0;
             if (kasa == null)
@@ -3964,7 +4020,7 @@ namespace MagazaKontrol
                 if (!string.IsNullOrWhiteSpace(gecmis.FarkGerekcesi))
                     Console.WriteLine("  Açıklama: " + gecmis.FarkGerekcesi);
             }
-            if (yapan.Rol != Rol.Kasiyer) return;
+            if (yapan.Rol != Rol.SahaGorevlisi) return;
             if (kasa == null)
             {
                 if (Oku("Kasayı aç [1] / Geri [Enter]") != "1") return;
@@ -4020,7 +4076,7 @@ namespace MagazaKontrol
             Console.WriteLine("Kasa hareketi kaydedildi: #{0}", no);
         }
 
-        private void KasaParaDuzelt(Kullanici yapan, KasaOturumu kasa, MagazaVerisi veri)
+        private void KasaParaDuzelt(Kullanici yapan, KasaOturumu kasa, AfetVerisi veri)
         {
             int no = Sayi("Düzeltilecek nakit hareketi numarası");
             KasaNakitHareketi ilk = veri.KasaHareketleri.Find(h => h.KasaNo == kasa.No && h.No == no);
@@ -4131,17 +4187,17 @@ namespace MagazaKontrol
             BaslikYaz("ÜRÜN KARTI");
             Urun urun = UrunAraVeSec(false);
             if (urun == null) return;
-            MagazaVerisi veri = magaza.Oku();
+            AfetVerisi veri = magaza.Oku();
             urun = veri.Urunler.Find(u => u.Kod == urun.Kod);
             if (urun == null) { Console.WriteLine("Ürün artık kayıtlı değil."); return; }
             Console.WriteLine("{0} · {1} · {2}", urun.Kod, urun.Ad, urun.Kategori);
             Console.WriteLine("Barkod: {0} | Fiyat: {1:N2} TL | {2}", string.IsNullOrEmpty(urun.Barkod) ? "Tanımlanmamış" : urun.Barkod,
                 urun.SatisFiyati, urun.Aktif ? "Aktif" : "Pasif");
             Console.WriteLine(urun.Stok.ToString());
-            if (kullanici.Rol != Rol.Kasiyer)
+            if (kullanici.Rol != Rol.SahaGorevlisi)
             {
                 Console.WriteLine("Raf kapasitesi {0} | Alt sınır {1} | Hedef {2} | Aktarım önerisi {3}",
-                    urun.Kapasite, urun.AltSinir, urun.Hedef, Magaza.RafOnerisi(urun));
+                    urun.Kapasite, urun.AltSinir, urun.Hedef, MerkezIsletimi.RafOnerisi(urun));
                 DateTime gun = magaza.Simdi.Date;
                 var acik = veri.TedarikSiparisleri.Where(s => s.UrunKodu == urun.Kod && s.Kalan > 0).ToList();
                 Console.WriteLine("Tedarikte bekleyen {0} adet | Geciken {1} adet", acik.Sum(s => (long)s.Kalan),
@@ -4171,16 +4227,16 @@ namespace MagazaKontrol
         private void RafKapasiteOzeti()
         {
             BaslikYaz("RAF KAPASİTE ÖZETİ");
-            MagazaVerisi veri = magaza.Oku();
+            AfetVerisi veri = magaza.Oku();
             var sayimlar = new HashSet<string>(veri.Sayimlar.Where(s => s.Durum == SayimDurumu.Bekliyor).Select(s => s.UrunKodu));
-            List<Urun> urunler = veri.Urunler.Where(u => u.Aktif).OrderByDescending(u => Magaza.RafOnerisi(u)).ThenBy(u => u.Kod).ToList();
+            List<Urun> urunler = veri.Urunler.Where(u => u.Aktif).OrderByDescending(u => MerkezIsletimi.RafOnerisi(u)).ThenBy(u => u.Kod).ToList();
             var tablo = new RaporTablosu<Urun>(new[] { "Kod", "Ürün", "Raf", "Boş yer", "Doluluk", "Depo", "Aktarım", "Sayım" },
                 u => new[] { u.Kod, u.Ad, u.Stok.Raf + "/" + u.Kapasite, (u.Kapasite - u.Stok.Raf).ToString(),
-                    (u.Stok.Raf * 100m / u.Kapasite).ToString("0") + "%", u.Stok.Depo.ToString(), Magaza.RafOnerisi(u).ToString(),
+                    (u.Stok.Raf * 100m / u.Kapasite).ToString("0") + "%", u.Stok.Depo.ToString(), MerkezIsletimi.RafOnerisi(u).ToString(),
                     sayimlar.Contains(u.Kod) ? "Bekliyor" : "-" });
             tablo.Yaz(urunler);
             Console.WriteLine("Toplam raf boşluğu: {0} adet | Aktarım önerilen: {1} ürün", urunler.Sum(u => (long)u.Kapasite - u.Stok.Raf),
-                urunler.Count(u => Magaza.RafOnerisi(u) > 0));
+                urunler.Count(u => MerkezIsletimi.RafOnerisi(u) > 0));
         }
 
         private void KampanyaSimulasyonu()
@@ -4214,7 +4270,7 @@ namespace MagazaKontrol
 
         private void FisBul()
         {
-            MagazaVerisi veri = magaza.Oku();
+            AfetVerisi veri = magaza.Oku();
             BaslikYaz("FİŞ BUL");
             string arama = Oku("Fiş numarası, tarih (gg.aa.yyyy), Y 8 ile fiş kaydet veya Enter son 10 fiş");
             bool kaydet = arama.StartsWith("Y ", StringComparison.OrdinalIgnoreCase);
@@ -4250,7 +4306,7 @@ namespace MagazaKontrol
             }
         }
 
-        private static void FisIadeleriniYaz(MagazaVerisi veri, Fis fis, TextWriter yazici)
+        private static void FisIadeleriniYaz(AfetVerisi veri, Fis fis, TextWriter yazici)
         {
             foreach (FisSatiri satir in fis.Satirlar)
             {
@@ -4267,7 +4323,7 @@ namespace MagazaKontrol
             string secim = Oku("Fiş numarası (Enter geri)");
             if (secim == "") return;
             if (!int.TryParse(secim, out int no)) { Console.WriteLine("Geçerli bir fiş numarası girin."); return; }
-            MagazaVerisi veri = magaza.Oku();
+            AfetVerisi veri = magaza.Oku();
             Fis fis = veri.Fisler.Find(f => f.No == no);
             if (fis == null) { Console.WriteLine("Fiş bulunamadı."); return; }
             FisYaz(fis);
@@ -4300,7 +4356,7 @@ namespace MagazaKontrol
             foreach (Urun urun in magaza.Oku().Urunler)
             {
                 if (!urun.Aktif || urun.Stok.SatisaAcik > urun.AltSinir) continue;
-                int adet = Magaza.RafOnerisi(urun);
+                int adet = MerkezIsletimi.RafOnerisi(urun);
                 Console.WriteLine("{0} {1} | satışa açık {2}, hedef {3}, depo {4}, rafta boş yer {5} → öneri {6} adet",
                     urun.Kod, urun.Ad, urun.Stok.SatisaAcik, urun.Hedef, urun.Stok.Depo, urun.Kapasite - urun.Stok.Raf, adet);
                 if (adet > 0) oneriler.Add(urun.Kod, adet);
@@ -4313,7 +4369,7 @@ namespace MagazaKontrol
             string kod = Oku("Onaylanacak ürün kodu (geçmek için boş)");
             if (kod == "") return;
             int teklif;
-            if (!oneriler.TryGetValue(Magaza.KodDuzenle(kod), out teklif))
+            if (!oneriler.TryGetValue(MerkezIsletimi.KodDuzenle(kod), out teklif))
                 throw new IsKuraliException("Bu ürün için uygulanabilir öneri yok.");
             Console.WriteLine("{0} adet depodan rafa aktarıldı.", magaza.OneriyiAktar(kullanici, kod, teklif));
         }
@@ -4351,7 +4407,7 @@ namespace MagazaKontrol
                 string kod = Oku("Ürün kodu veya barkod");
                 if (kod == "") break;
                 if (string.Equals(kod, "/iptal", StringComparison.OrdinalIgnoreCase)) return;
-                MagazaVerisi veri = magaza.Oku();
+                AfetVerisi veri = magaza.Oku();
                 Urun urun = veri.Urunler.Find(u => u.Aktif && (string.Equals(u.Kod, kod, StringComparison.OrdinalIgnoreCase) || u.Barkod == kod));
                 if (urun == null) { Console.WriteLine("Uygun ürün bulunamadı."); continue; }
                 if (veri.Sayimlar.Any(s => s.UrunKodu == urun.Kod && s.Durum == SayimDurumu.Bekliyor))
@@ -4431,7 +4487,7 @@ namespace MagazaKontrol
 
             string kod = Oku("Açıklamasını görmek istediğiniz ürün kodu (dönmek için boş)");
             if (kod == "") return;
-            kod = Magaza.KodDuzenle(kod);
+            kod = MerkezIsletimi.KodDuzenle(kod);
             StokAnalizi analiz = analizler.Find(a => a.Urun.Kod == kod);
             if (analiz == null) throw new IsKuraliException("Analizde bu ürün bulunamadı.");
 
@@ -4541,7 +4597,7 @@ namespace MagazaKontrol
             girdi = Oku("Talep değişimi yüzde (örneğin 20 veya -10, Enter: 0)");
             decimal yuzde = girdi == "" ? 0 : ParaMetniniOku(girdi);
             DateTime zaman;
-            MagazaVerisi veri = magaza.AsistanVerisiniOku(out zaman);
+            AfetVerisi veri = magaza.AsistanVerisiniOku(out zaman);
             List<TalepSenaryosu> senaryo = TalepSenaryosu.Hesapla(veri, zaman, gun, yuzde);
             string baslik = string.Format("{0} günlük plan | Talep değişimi %{1:0.##} | Son 7 tamamlanmış günün satış hızına göre", gun, yuzde);
             Console.WriteLine(baslik);
@@ -4585,7 +4641,7 @@ namespace MagazaKontrol
                         web = Oku("Otomatik web aramasına izin vermek için ARA yazın") == "ARA";
                     }
                     bool raf = false;
-                    if (kullanici.Rol != Rol.Kasiyer)
+                    if (kullanici.Rol != Rol.SahaGorevlisi)
                     {
                         Console.WriteLine("İsteğe bağlı raf yetkisi başlatma başına toplam 3 ürün hareketi ve 30 adetle sınırlıdır.");
                         raf = Oku("Otomatik raf aktarımına izin vermek için OTOMATIK yazın (atlamak için Enter)") == "OTOMATIK";
@@ -4619,7 +4675,7 @@ namespace MagazaKontrol
 
         private void ArastirmaliTedarik(Kullanici yapan, OperasyonAsistani operasyon)
         {
-            MagazaVerisi veri = magaza.Oku();
+            AfetVerisi veri = magaza.Oku();
             DateTime zaman = magaza.Simdi;
             List<TedarikPlani> planlar = TedarikPlani.Hazirla(veri, zaman);
             BaslikYaz("ONAY BEKLEYEN TEDARİK PLANLARI");
@@ -4652,7 +4708,7 @@ namespace MagazaKontrol
         private void SiparisTakibi(Kullanici yapan, OperasyonAsistani operasyon)
         {
             DateTime zaman;
-            MagazaVerisi veri = magaza.AsistanVerisiniOku(out zaman);
+            AfetVerisi veri = magaza.AsistanVerisiniOku(out zaman);
             List<GecikenSiparisPlani> geciken = GecikenSiparisPlani.Hazirla(veri, zaman);
             var gecikenler = geciken.ToDictionary(p => p.No);
             BaslikYaz("AÇIK SİPARİŞ TAKİBİ");
@@ -4690,7 +4746,7 @@ namespace MagazaKontrol
             Console.WriteLine("Alternatif sipariş açıldı: #{0}. Eski sipariş #{1} ile bağlantı kaydedildi.", yeni, plan.No);
         }
 
-        private static void TedarikciPuanlariniYaz(TedarikArastirmasi arastirma, MagazaVerisi veri, DateTime zaman)
+        private static void TedarikciPuanlariniYaz(TedarikArastirmasi arastirma, AfetVerisi veri, DateTime zaman)
         {
             if (arastirma == null || arastirma.Teklifler.Count == 0) return;
             List<TedarikciPuani> puanlar = TedarikciPuani.Hesapla(arastirma.Teklifler, veri, zaman);
@@ -4800,7 +4856,7 @@ namespace MagazaKontrol
             return true;
         }
 
-        private static void ModelAyarla(YerelAsistan asistan, AsistanBaglantisi baglanti)
+        internal static void ModelAyarla(YerelAsistan asistan, AsistanBaglantisi baglanti)
         {
             Console.WriteLine("[1] Kurulu Ollama modeli seç  [2] OpenAI / Chat Completions uyumlu API  [0] Geri");
             string secim = Oku("Bağlantı");
@@ -4975,7 +5031,7 @@ namespace MagazaKontrol
                 AsistanSayimTaslagi(kullanici, komut);
                 return;
             }
-            if (komut != null && komut.Islem == "iade" && kullanici.Rol == Rol.Kasiyer)
+            if (komut != null && komut.Islem == "iade" && kullanici.Rol == Rol.SahaGorevlisi)
             {
                 if (komut.Durum != "saglam" && komut.Durum != "hasarli")
                     throw new IsKuraliException("İadede ürünün sağlam veya hasarlı olduğunu belirtin.");
@@ -5029,7 +5085,7 @@ namespace MagazaKontrol
         {
             if (komut.Fiyat <= 0 || decimal.Round(komut.Fiyat, 2) != komut.Fiyat)
                 throw new IsKuraliException("Yeni fiyat pozitif ve kuruş hassasiyetinde olmalı.");
-            string kod = Magaza.KodDuzenle(komut.Urun);
+            string kod = MerkezIsletimi.KodDuzenle(komut.Urun);
             Urun urun = magaza.Oku().Urunler.Find(u => u.Aktif && u.Kod == kod);
             if (urun == null) throw new IsKuraliException("Uygun ürün bulunamadı.");
             BaslikYaz("FİYAT DEĞİŞİKLİĞİ ÖNİZLEMESİ");
@@ -5044,7 +5100,7 @@ namespace MagazaKontrol
 
         private void AsistanTeslimTaslagi(Kullanici yapan, AsistanKomutu komut)
         {
-            MagazaVerisi veri = magaza.Oku();
+            AfetVerisi veri = magaza.Oku();
             TedarikSiparisi siparis = veri.TedarikSiparisleri.Find(s => s.No == komut.Numara && s.Kalan > 0);
             if (siparis == null) throw new IsKuraliException("Açık tedarik siparişi bulunamadı.");
             if (komut.Adet <= 0 || komut.Adet > siparis.Kalan) throw new IsKuraliException("Teslim adedi siparişte kalan miktara uygun olmalı.");
@@ -5065,8 +5121,8 @@ namespace MagazaKontrol
         private void AsistanSayimTaslagi(Kullanici yapan, AsistanKomutu komut)
         {
             if (!komut.Sayilan.HasValue) throw new IsKuraliException("Fiziksel olarak sayılan raf adedini belirtin (sıfır olabilir).");
-            string kod = Magaza.KodDuzenle(komut.Urun);
-            MagazaVerisi veri = magaza.Oku();
+            string kod = MerkezIsletimi.KodDuzenle(komut.Urun);
+            AfetVerisi veri = magaza.Oku();
             Urun urun = veri.Urunler.Find(u => u.Aktif && u.Kod == kod);
             if (urun == null) throw new IsKuraliException("Uygun ürün bulunamadı.");
             int sayilan = komut.Sayilan.Value;
@@ -5087,7 +5143,7 @@ namespace MagazaKontrol
         {
             BaslikYaz("HIZLI BİLGİ ASİSTANI");
             Console.WriteLine("stok K01 | fiyat K01 | kritik | görevler | butce 500 2 Elektronik");
-            if (kullanici.Rol != Rol.Kasiyer) Console.WriteLine("teslimler");
+            if (kullanici.Rol != Rol.SahaGorevlisi) Console.WriteLine("teslimler");
             if (kullanici.Rol != Rol.Depocu) Console.WriteLine("kasa | bugün | ayirmalar");
             if (kullanici.Rol == Rol.Yonetici) Console.WriteLine("kampanya K01 10");
             while (true)
@@ -5112,7 +5168,7 @@ namespace MagazaKontrol
                 if (soru == "") break;
                 try
                 {
-                    MagazaVerisi veri = magaza.Oku();
+                    AfetVerisi veri = magaza.Oku();
                     string ozet = AsistanKisayolu.HizliBilgi(soru, veri, magaza.Simdi, kullanici);
                     if (ozet != null)
                     {
@@ -5187,7 +5243,7 @@ namespace MagazaKontrol
             if (girdi != "" && (!int.TryParse(girdi, out gun) || gun < 1 || gun > 366))
             { Console.WriteLine("1 ile 366 arasında gün sayısı girin."); return; }
             DateTime simdi;
-            MagazaVerisi veri = magaza.AsistanVerisiniOku(out simdi);
+            AfetVerisi veri = magaza.AsistanVerisiniOku(out simdi);
             DateTime bitis = simdi.Date;
             DateTime baslangic = bitis.AddDays(1 - gun);
             List<Fis> fisler = veri.Fisler.Where(f => f.Zaman.Date >= baslangic && f.Zaman.Date <= bitis).ToList();
@@ -5249,7 +5305,7 @@ namespace MagazaKontrol
         {
             BaslikYaz("YEDEK OLUŞTUR");
             DateTime zaman;
-            MagazaVerisi veri = magaza.AsistanVerisiniOku(out zaman);
+            AfetVerisi veri = magaza.AsistanVerisiniOku(out zaman);
             string yedekKlasoru = Path.Combine(klasor, "Yedekler");
             Directory.CreateDirectory(yedekKlasoru);
             string yol = Path.Combine(yedekKlasoru, Path.GetFileNameWithoutExtension(veriYolu) + "-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + ".xml");
@@ -5319,7 +5375,7 @@ namespace MagazaKontrol
             yazici.WriteLine("Toplam: {0:N2} TL", fis.Toplam);
         }
 
-        private static string UrunKodu() { return Magaza.KodDuzenle(Oku("Ürün kodu")); }
+        private static string UrunKodu() { return MerkezIsletimi.KodDuzenle(Oku("Ürün kodu")); }
         private static int Sayi(string alan) { return Convert.ToInt32(Oku(alan), CultureInfo.CurrentCulture); }
         private static decimal Para(string alan) { return ParaMetniniOku(Oku(alan)); }
 
@@ -5357,9 +5413,9 @@ namespace MagazaKontrol
             { "D01", "2000000000046" }, { "D02", "2000000000053" }, { "E01", "2000000000060" }
         };
 
-        public static MagazaVerisi Olustur(DateTime zaman, bool analizDemosu)
+        public static AfetVerisi Olustur(DateTime zaman, bool analizDemosu)
         {
-            MagazaVerisi veri = new MagazaVerisi { DemoZamani = analizDemosu ? zaman.AddDays(-7) : zaman };
+            AfetVerisi veri = new AfetVerisi { DemoZamani = analizDemosu ? zaman.AddDays(-7) : zaman };
             Urun kulaklik = new Urun("K01", "Kulaklık", "Elektronik", 320, 500, 12, 3, 6);
             Urun kablo = new Urun("K02", "USB kablo", "Elektronik", 60, 120, 20, 5, 10);
             Urun kalem = new Urun("D02", "Kalem seti", "Kırtasiye", 28, 55, 16, 4, 10);
@@ -5390,7 +5446,7 @@ namespace MagazaKontrol
             return veri;
         }
 
-        internal static bool BarkodlariTamamla(MagazaVerisi veri)
+        internal static bool BarkodlariTamamla(AfetVerisi veri)
         {
             bool degisti = false;
             foreach (Urun urun in veri.Urunler)
@@ -5404,7 +5460,7 @@ namespace MagazaKontrol
             return degisti;
         }
 
-        private static void SatisEkle(MagazaVerisi veri, Urun urun, int adet)
+        private static void SatisEkle(AfetVerisi veri, Urun urun, int adet)
         {
             Fis fis = new Fis { No = veri.YeniNumara(), Zaman = veri.DemoZamani, Kasiyer = "Açılış kaydı" };
             fis.Satirlar.Add(new FisSatiri
@@ -5415,7 +5471,7 @@ namespace MagazaKontrol
             veri.Fisler.Add(fis);
         }
 
-        private static void Ekle(MagazaVerisi veri, Urun urun, int raf, int depo)
+        private static void Ekle(AfetVerisi veri, Urun urun, int raf, int depo)
         {
             veri.Urunler.Add(urun);
             List<StokHareketi> baslangic = new List<StokHareketi>
@@ -5427,7 +5483,7 @@ namespace MagazaKontrol
                 Hareket(veri, urun, hareket, "Açılış stoğu");
         }
 
-        private static void Hareket(MagazaVerisi veri, Urun urun, StokHareketi hareket, string aciklama)
+        private static void Hareket(AfetVerisi veri, Urun urun, StokHareketi hareket, string aciklama)
         {
             StokKaydi once = urun.Stok;
             Stok stok = new Stok(once, urun.Kapasite);
@@ -5447,7 +5503,7 @@ namespace MagazaKontrol
         internal const int RafAdetSiniri = 30;
         internal const int ModelIstekSiniri = 12;
         internal const int ArastirmaSiniri = 4;
-        private readonly Magaza magaza;
+        private readonly MerkezIsletimi magaza;
         private readonly Kullanici kullanici;
         private readonly Func<string, string, CancellationToken, List<PiyasaSonucu>> webAra;
         private readonly object raporKilidi = new object();
@@ -5463,7 +5519,7 @@ namespace MagazaKontrol
         private CancellationTokenSource durdurma;
         private Task isci;
 
-        public OperasyonAsistani(Magaza magaza, Kullanici kullanici,
+        public OperasyonAsistani(MerkezIsletimi magaza, Kullanici kullanici,
             Func<string, string, CancellationToken, List<PiyasaSonucu>> webAra = null)
         {
             this.magaza = magaza;
@@ -5476,7 +5532,7 @@ namespace MagazaKontrol
         public void Baslat(AsistanBaglantisi baglanti, bool model, bool web, bool raf)
         {
             if (Devrede) throw new IsKuraliException("Operasyon asistanı zaten çalışıyor.");
-            if (((model || web) && kullanici.Rol != Rol.Yonetici) || (raf && kullanici.Rol == Rol.Kasiyer))
+            if (((model || web) && kullanici.Rol != Rol.Yonetici) || (raf && kullanici.Rol == Rol.SahaGorevlisi))
                 throw new IsKuraliException("Bu operasyon ayarı için yetkiniz yok.");
             Durdur();
             lock (raporKilidi)
@@ -5520,8 +5576,8 @@ namespace MagazaKontrol
                             if (model && !rafModeliKullanildi && modelIstegi < ModelIstekSiniri)
                             {
                                 DateTime rafZamani;
-                                MagazaVerisi rafVerisi = magaza.AsistanVerisiniOku(out rafZamani);
-                                var adaylar = Magaza.OperasyonRafAdaylari(rafVerisi, rafZamani);
+                                AfetVerisi rafVerisi = magaza.AsistanVerisiniOku(out rafZamani);
+                                var adaylar = MerkezIsletimi.OperasyonRafAdaylari(rafVerisi, rafZamani);
                                 if (adaylar.Count > 1)
                                 {
                                     rafModeliKullanildi = true;
@@ -5549,7 +5605,7 @@ namespace MagazaKontrol
                         }
 
                         DateTime zaman;
-                        MagazaVerisi veri = magaza.AsistanVerisiniOku(out zaman);
+                        AfetVerisi veri = magaza.AsistanVerisiniOku(out zaman);
                         List<VardiyaIsi> vardiyaGorevleri = VardiyaIsi.Hazirla(veri, zaman)
                             .Where(i => kullanici.Rol == Rol.Yonetici || i.Sorumlu == (kullanici.Rol == Rol.Depocu ? "Depo görevlisi" : "Kasiyer")).ToList();
                         var guncelOncelikler = new HashSet<string>(vardiyaGorevleri.Select(i => i.Gorev), StringComparer.Ordinal);
@@ -5640,14 +5696,14 @@ namespace MagazaKontrol
             }
         }
 
-        private static List<string> MuhasebeyiKontrolEt(MagazaVerisi veri, DateTime zaman, GunSonuDegerlendirmesi degerlendirme)
+        private static List<string> MuhasebeyiKontrolEt(AfetVerisi veri, DateTime zaman, GunSonuDegerlendirmesi degerlendirme)
         {
             GunSonuVerisi satis = degerlendirme.Satis;
             OdemeOzeti o = satis.Odemeler;
             decimal odemeNeti = o.NakitSatis + o.KartSatis + o.DigerSatis - o.NakitIade - o.KartIade - o.DigerIade;
             List<string> satirlar = new List<string>(degerlendirme.SatisBilgileri);
             satirlar.Add(string.Format("Fiş ve ödeme mutabakatı: {0:N2} TL fark.", satis.Net - odemeNeti));
-            KasaOturumu kasa = Magaza.AcikKasa(veri);
+            KasaOturumu kasa = MerkezIsletimi.AcikKasa(veri);
             if (kasa != null)
             {
                 satirlar.Add(string.Format("Açık kasa #{0} | Beklenen nakit {1:N2} TL.", kasa.No,
@@ -5811,7 +5867,7 @@ namespace MagazaKontrol
 
         public string ArastirmaAnahtari { get { return "siparis:" + No; } }
 
-        public static List<GecikenSiparisPlani> Hazirla(MagazaVerisi veri, DateTime zaman)
+        public static List<GecikenSiparisPlani> Hazirla(AfetVerisi veri, DateTime zaman)
         {
             var urunler = veri.Urunler.Where(u => u.Aktif).ToDictionary(u => u.Kod, u => u.Ad);
             return veri.TedarikSiparisleri.Where(s => s.Kalan > 0 && s.TeslimTarihi.Date < zaman.Date && urunler.ContainsKey(s.UrunKodu))
@@ -5877,7 +5933,7 @@ namespace MagazaKontrol
             Adet = durum.OnerilenSiparis.HasValue ? (decimal?)Math.Max(0, durum.OnerilenSiparis.Value - IleriTarihli) : null;
         }
 
-        public static List<TedarikPlani> Hazirla(MagazaVerisi veri, DateTime zaman)
+        public static List<TedarikPlani> Hazirla(AfetVerisi veri, DateTime zaman)
         {
             DateTime ufuk = zaman.Date.AddDays(StokAnalizi.PlanGunu);
             var ileri = veri.TedarikSiparisleri.Where(s => s.BirimFiyat.HasValue && s.Kalan > 0 && s.TeslimTarihi.Date > ufuk)
@@ -6003,7 +6059,7 @@ namespace MagazaKontrol
                 OrtancaGun = (int)Math.Ceiling((sureler[(sureler.Count - 1) / 2] + (decimal)sureler[sureler.Count / 2]) / 2);
         }
 
-        public static TedarikciGecmisi Bul(MagazaVerisi veri, string tedarikci, string alanAdi, DateTime zaman)
+        public static TedarikciGecmisi Bul(AfetVerisi veri, string tedarikci, string alanAdi, DateTime zaman)
         {
             var alanKayitlari = new List<TedarikSiparisi>();
             var adKayitlari = new List<TedarikSiparisi>();
@@ -6101,7 +6157,7 @@ namespace MagazaKontrol
             return bulunan.Count == 1 ? (int?)bulunan.First() : null;
         }
 
-        public static List<TedarikciPuani> Hesapla(List<TedarikTeklifi> teklifler, MagazaVerisi veri, DateTime zaman)
+        public static List<TedarikciPuani> Hesapla(List<TedarikTeklifi> teklifler, AfetVerisi veri, DateTime zaman)
         {
             var puanlar = teklifler.Select((teklif, i) => new TedarikciPuani(i + 1, teklif,
                 TedarikciGecmisi.Bul(veri, teklif.AlanAdi, teklif.AlanAdi, zaman), zaman)).ToList();
@@ -6135,4 +6191,1062 @@ namespace MagazaKontrol
                 No, Teklif.AlanAdi, toplam, fiyat, Teklif.Kdv, hiz, GecmisPuani, gecikme);
         }
     }
+
+    public enum AfetTuru { Deprem = 1, Sel, Yangin, Diger }
+    public enum SevkiyatDurumu { Yolda, TeslimEdildi, Iptal }
+    public enum GorevDurumu { Acik, Tamamlandi }
+
+    public sealed class AfetMerkezi
+    {
+        public string Kod { get; set; }
+        public string Ad { get; set; }
+        public AfetVerisi DepoVerisi { get; set; } = new AfetVerisi();
+        public List<AfetAraci> Araclar { get; set; } = new List<AfetAraci>();
+    }
+
+    public sealed class AfetAraci
+    {
+        public string Kod { get; set; }
+        public int Kapasite { get; set; }
+        public decimal LitreYuzKm { get; set; }
+    }
+
+    public sealed class AfetKaydi
+    {
+        private int siddet;
+        public int No { get; set; }
+        public AfetTuru Tur { get; set; }
+        public string Bolge { get; set; }
+        public string Merkez { get; set; }
+        public int Kisi { get; set; }
+        public int Siddet
+        {
+            get { return siddet; }
+            set
+            {
+                if (value < 1 || value > 5) throw new IsKuraliException("Şiddet 1–5 arasında olmalı.");
+                siddet = value;
+            }
+        }
+        public DateTime Bildirim { get; set; }
+        public List<AfetIhtiyaci> Ihtiyaclar { get; set; } = new List<AfetIhtiyaci>();
+        public int Oncelik(DateTime zaman)
+        {
+            return Siddet * 12 + Math.Min(25, Kisi / 100) + (int)Math.Min(15, Math.Max(0, (zaman - Bildirim).TotalHours));
+        }
+    }
+
+    public sealed class AfetIhtiyaci
+    {
+        public int No { get; set; }
+        public string Malzeme { get; set; }
+        public int Adet { get; set; }
+        public int Teslim { get; set; }
+    }
+
+    public sealed class AfetSevkiyati
+    {
+        public int No { get; set; }
+        public int IhtiyacNo { get; set; }
+        public string Kaynak { get; set; }
+        public string Hedef { get; set; }
+        public string Malzeme { get; set; }
+        public string Arac { get; set; }
+        public int Adet { get; set; }
+        public int Teslim { get; set; }
+        public int Mesafe { get; set; }
+        public decimal Maliyet { get; set; }
+        public DateTime Cikis { get; set; }
+        public DateTime TahminiTeslim { get; set; }
+        public SevkiyatDurumu Durum { get; set; }
+        public int Kalan { get { return Adet - Teslim; } }
+    }
+
+    public sealed class AfetButceKaydi
+    {
+        public int No { get; set; }
+        public string Merkez { get; set; }
+        public decimal Tutar { get; set; }
+        public string Aciklama { get; set; }
+        public DateTime Tarih { get; set; }
+    }
+
+    public sealed class AfetPersoneli
+    {
+        public int No { get; set; }
+        public string Ad { get; set; }
+        public string Merkez { get; set; }
+        public string Uzmanlik { get; set; }
+    }
+
+    public sealed class AfetGorevi
+    {
+        public int No { get; set; }
+        public int PersonelNo { get; set; }
+        public int AfetNo { get; set; }
+        public string Aciklama { get; set; }
+        public GorevDurumu Durum { get; set; }
+    }
+
+    internal sealed class SevkiyatPlani
+    {
+        public readonly string Kaynak;
+        public readonly string Hedef;
+        public readonly string Malzeme;
+        public readonly string Arac;
+        public readonly int Adet;
+        public readonly int Mesafe;
+        public readonly decimal Maliyet;
+        public readonly int IhtiyacNo;
+
+        public SevkiyatPlani(string kaynak, string hedef, string malzeme, string arac,
+            int adet, int mesafe, decimal maliyet, int ihtiyacNo)
+        {
+            Kaynak = kaynak; Hedef = hedef; Malzeme = malzeme; Arac = arac;
+            Adet = adet; Mesafe = mesafe; Maliyet = maliyet; IhtiyacNo = ihtiyacNo;
+        }
+
+        public override string ToString()
+        {
+            return string.Format("{0} → {1} | {2} x {3} | {4} | {5} km | {6:N2} TL",
+                Kaynak, Hedef, Malzeme, Adet, Arac, Mesafe, Maliyet);
+        }
+    }
+
+    // Mevcut stok işlemleri ortak XML dosyasındaki seçili merkeze yönlendirilir.
+    internal sealed class MerkezDeposu : IVeriDeposu
+    {
+        private readonly IVeriDeposu anaDepo;
+        private readonly string kod;
+
+        public MerkezDeposu(IVeriDeposu anaDepo, string kod)
+        {
+            this.anaDepo = anaDepo;
+            this.kod = kod;
+        }
+
+        public AfetVerisi Oku()
+        {
+            AfetVerisi ag = anaDepo.Oku();
+            AfetVerisi veri = ag.Merkezler.Single(m => m.Kod == kod).DepoVerisi;
+            veri.DemoZamani = ag.DemoZamani;
+            return veri;
+        }
+
+        public void Kaydet(AfetVerisi veri)
+        {
+            AfetVerisi ag = anaDepo.Oku();
+            AfetMerkezi merkez = ag.Merkezler.Single(m => m.Kod == kod);
+            foreach (Urun urun in veri.Urunler)
+            {
+                foreach (Urun diger in ag.Merkezler.Where(m => m.Kod != kod).SelectMany(m => m.DepoVerisi.Urunler))
+                {
+                    if (urun.Kod == diger.Kod && !string.Equals(urun.Ad, diger.Ad, StringComparison.CurrentCultureIgnoreCase))
+                        throw new IsKuraliException("Ağdaki aynı malzeme kodunun adı farklı olamaz.");
+                    if (!string.IsNullOrEmpty(urun.Barkod) && urun.Barkod == diger.Barkod && urun.Kod != diger.Kod)
+                        throw new IsKuraliException("Barkod ağda başka bir malzeme koduna ait.");
+                }
+            }
+            merkez.DepoVerisi = veri;
+            if (AfetSistemi.Butce(ag, kod) < 0) throw new IsKuraliException("Tedarik dahil kullanılabilir merkez bütçesi yetersiz.");
+            anaDepo.Kaydet(ag);
+        }
+    }
+
+    internal sealed class AfetSistemi
+    {
+        private readonly IVeriDeposu depo;
+        private readonly bool demo;
+        private const decimal YakitLitreFiyati = 50m;
+        private static readonly string[] MerkezKodlari = { "ANK", "IST", "IZM" };
+        private static readonly int[,] Mesafeler = { { 30, 450, 585 }, { 450, 30, 480 }, { 585, 480, 30 } };
+
+        public AfetSistemi(IVeriDeposu depo, bool demo)
+        {
+            this.depo = depo; this.demo = demo;
+            AfetVerisi veri = depo.Oku();
+            if (veri == null)
+            {
+                veri = YeniVeri(demo);
+                depo.Kaydet(veri);
+            }
+            if (veri.Merkezler.Count == 0 || demo != (veri.DemoZamani != default(DateTime)))
+                throw new IsKuraliException("AFETNET normal ve demo kayıtları ayrı olmalı.");
+        }
+
+        public AfetVerisi Oku() { return depo.Oku(); }
+        public DateTime Simdi(AfetVerisi veri) { return demo ? veri.DemoZamani : DateTime.Now; }
+        public MerkezIsletimi Hesaplar() { return new MerkezIsletimi(depo, () => DateTime.Now, demo, false); }
+        public MerkezIsletimi MerkezAc(string kod)
+        {
+            Merkez(Oku(), kod);
+            return new MerkezIsletimi(new MerkezDeposu(depo, kod), () => DateTime.Now, demo, false);
+        }
+
+        private static AfetVerisi YeniVeri(bool demo)
+        {
+            var veri = new AfetVerisi();
+            if (demo) veri.DemoZamani = DateTime.Today.AddHours(9);
+            string[] adlar = { "Ankara koordinasyon", "İstanbul lojistik", "İzmir lojistik" };
+            string[] kodlar = { "CAD", "SU", "GID", "BAT", "HIJ" };
+            string[] malzemeler = { "Çadır", "İçme suyu", "Gıda kolisi", "Battaniye", "Hijyen seti" };
+            decimal[] maliyetler = { 1500, 15, 250, 180, 120 };
+            int[,] stok = { { 260, 900, 340, 450, 180 }, { 180, 1200, 450, 300, 250 }, { 70, 320, 120, 150, 80 } };
+            for (int i = 0; i < MerkezKodlari.Length; i++)
+            {
+                var merkez = new AfetMerkezi { Kod = MerkezKodlari[i], Ad = adlar[i] };
+                merkez.DepoVerisi.DemoZamani = veri.DemoZamani;
+                for (int j = 0; j < kodlar.Length; j++)
+                {
+                    Urun m = new Urun(kodlar[j], malzemeler[j], "Temel yardım", maliyetler[j], maliyetler[j], 500, 20, 100);
+                    m.Barkod = (2000000000100L + j).ToString(CultureInfo.InvariantCulture);
+                    if (demo) m.Stok.Depo = stok[i, j];
+                    merkez.DepoVerisi.Urunler.Add(m);
+                }
+                merkez.Araclar.Add(new AfetAraci { Kod = merkez.Kod + "-01", Kapasite = 200, LitreYuzKm = 16m });
+                merkez.Araclar.Add(new AfetAraci { Kod = merkez.Kod + "-02", Kapasite = 400, LitreYuzKm = 24m });
+                veri.Merkezler.Add(merkez);
+                if (demo)
+                {
+                    veri.ButceHareketleri.Add(new AfetButceKaydi { No = veri.YeniNumara(), Merkez = merkez.Kod, Tutar = 100000, Aciklama = "Demo açılış bağışı", Tarih = veri.DemoZamani });
+                    veri.Ekipler.Add(new AfetPersoneli { No = veri.YeniNumara(), Ad = "Demo lojistik ekibi " + merkez.Kod, Uzmanlik = "Lojistik", Merkez = merkez.Kod });
+                }
+            }
+            if (demo)
+            {
+                var afet = new AfetKaydi { No = veri.YeniNumara(), Tur = AfetTuru.Deprem, Bolge = "İzmir örnek saha", Merkez = "IZM", Kisi = 1800, Siddet = 5, Bildirim = veri.DemoZamani.AddHours(-3) };
+                afet.Ihtiyaclar.Add(new AfetIhtiyaci { No = veri.YeniNumara(), Malzeme = "CAD", Adet = 400 });
+                afet.Ihtiyaclar.Add(new AfetIhtiyaci { No = veri.YeniNumara(), Malzeme = "SU", Adet = 600 });
+                veri.Afetler.Add(afet);
+            }
+            return veri;
+        }
+
+        public static AfetMerkezi Merkez(AfetVerisi veri, string kod)
+        {
+            AfetMerkezi merkez = veri.Merkezler.Find(m => m.Kod == (kod ?? "").Trim().ToUpperInvariant());
+            if (merkez == null) throw new IsKuraliException("Merkez bulunamadı. ANK, IST veya IZM seçin.");
+            return merkez;
+        }
+
+        public static string Temiz(string metin)
+        {
+            string deger = (metin ?? "").Trim();
+            if (deger.Length < 1 || deger.Length > 100) throw new IsKuraliException("Metin 1–100 karakter arasında olmalı.");
+            return deger;
+        }
+
+        private static void Yonetici(Kullanici kisi)
+        {
+            if (kisi.Rol != Rol.Yonetici) throw new IsKuraliException("Yönetici yetkisi gerekiyor.");
+        }
+
+        private static void DepoYetkisi(Kullanici kisi)
+        {
+            if (kisi.Rol != Rol.Depocu && kisi.Rol != Rol.Yonetici) throw new IsKuraliException("Depo veya yönetici yetkisi gerekiyor.");
+        }
+
+        private static void Pozitif(int sayi) { if (sayi <= 0) throw new IsKuraliException("Adet pozitif olmalı."); }
+
+        public int AfetAc(Kullanici kisi, AfetTuru tur, string bolge, string merkez, int adet, int siddet)
+        {
+            Yonetici(kisi); Pozitif(adet);
+            if (!Enum.IsDefined(typeof(AfetTuru), tur)) throw new IsKuraliException("Afet türü geçersiz.");
+            AfetVerisi veri = Oku();
+            var afet = new AfetKaydi { No = veri.YeniNumara(), Tur = tur, Bolge = Temiz(bolge), Merkez = Merkez(veri, merkez).Kod,
+                Kisi = adet, Siddet = siddet, Bildirim = Simdi(veri) };
+            veri.Afetler.Add(afet); depo.Kaydet(veri); return afet.No;
+        }
+
+        public int IhtiyacEkle(Kullanici kisi, int afetNo, string malzeme, int adet)
+        {
+            Yonetici(kisi); Pozitif(adet);
+            AfetVerisi veri = Oku();
+            AfetKaydi afet = AfetBul(veri, afetNo);
+            string kod = malzeme.Trim().ToUpperInvariant();
+            if (!veri.Merkezler.Any(m => m.DepoVerisi.Urunler.Any(u => u.Aktif && u.Kod == kod)))
+                throw new IsKuraliException("Malzeme kodu ağda bulunamadı.");
+            if (afet.Ihtiyaclar.Any(i => i.Malzeme == kod)) throw new IsKuraliException("Bu malzeme için zaten ihtiyaç kaydı var.");
+            int no = veri.YeniNumara();
+            afet.Ihtiyaclar.Add(new AfetIhtiyaci { No = no, Malzeme = kod, Adet = adet });
+            depo.Kaydet(veri); return no;
+        }
+
+        public static AfetKaydi AfetBul(AfetVerisi veri, int no)
+        {
+            AfetKaydi afet = veri.Afetler.Find(a => a.No == no);
+            if (afet == null) throw new IsKuraliException("Afet kaydı bulunamadı.");
+            return afet;
+        }
+
+        public static int Yolda(AfetVerisi veri, int ihtiyac)
+        {
+            return veri.Sevkiyatlar.Where(s => s.IhtiyacNo == ihtiyac && s.Durum == SevkiyatDurumu.Yolda).Sum(s => s.Kalan);
+        }
+
+        public static decimal Butce(AfetVerisi veri, string merkez)
+        {
+            AfetMerkezi m = Merkez(veri, merkez);
+            decimal tedarik = m.DepoVerisi.TedarikSiparisleri.Sum(s =>
+            {
+                Urun urun = m.DepoVerisi.Urunler.Find(u => u.Kod == s.UrunKodu);
+                decimal birim = s.BirimFiyat ?? (urun == null ? 0 : urun.AlisFiyati);
+                return birim * (s.TeslimAlinan + s.Kalan);
+            });
+            return veri.ButceHareketleri.Where(b => b.Merkez == merkez).Sum(b => b.Tutar) - tedarik;
+        }
+
+        public void ButceIslemi(Kullanici kisi, string merkez, decimal tutar, string aciklama)
+        {
+            Yonetici(kisi);
+            if (tutar == 0) throw new IsKuraliException("Tutar sıfır olamaz.");
+            AfetVerisi veri = Oku();
+            string kod = Merkez(veri, merkez).Kod;
+            if (Butce(veri, kod) + tutar < 0) throw new IsKuraliException("Yetersiz bütçe.");
+            ButceEkle(veri, kod, tutar, Temiz(aciklama));
+            depo.Kaydet(veri);
+        }
+
+        private void ButceEkle(AfetVerisi veri, string merkez, decimal tutar, string aciklama)
+        {
+            veri.ButceHareketleri.Add(new AfetButceKaydi { No = veri.YeniNumara(), Merkez = merkez, Tutar = tutar, Aciklama = aciklama, Tarih = Simdi(veri) });
+        }
+
+        private static int Mesafe(string kaynak, string hedef)
+        {
+            return Mesafeler[Array.IndexOf(MerkezKodlari, kaynak), Array.IndexOf(MerkezKodlari, hedef)];
+        }
+
+        private static decimal Maliyet(AfetAraci arac, int km)
+        {
+            return Math.Round(arac.LitreYuzKm * km / 100m * YakitLitreFiyati, 2);
+        }
+
+        private static bool AracBos(AfetVerisi veri, string kod)
+        {
+            return !veri.Sevkiyatlar.Any(s => s.Arac == kod && s.Durum == SevkiyatDurumu.Yolda);
+        }
+
+        private static int Kullanilabilir(Urun urun)
+        {
+            return (int)Math.Min(int.MaxValue, (long)urun.Stok.Depo + urun.Stok.SatisaAcik);
+        }
+
+        private static Urun MalzemeBul(AfetMerkezi merkez, string kod)
+        {
+            return merkez.DepoVerisi.Urunler.Find(u => u.Aktif && u.Kod == kod);
+        }
+
+        // İhtiyaç önceliği, ayrılmamış depo stoğu, araç kapasitesi ve bütçe birlikte değerlendirilir.
+        public List<SevkiyatPlani> Planla()
+        {
+            AfetVerisi veri = Oku();
+            var plan = new List<SevkiyatPlani>();
+            var stoklar = new Dictionary<string, int>();
+            var butceler = veri.Merkezler.ToDictionary(m => m.Kod, m => Butce(veri, m.Kod));
+            var kullanilanAraclar = new HashSet<string>();
+            foreach (AfetMerkezi merkez in veri.Merkezler)
+                foreach (Urun mal in merkez.DepoVerisi.Urunler.Where(u => u.Aktif))
+                    stoklar[merkez.Kod + "|" + mal.Kod] = Kullanilabilir(mal);
+
+            foreach (AfetKaydi afet in veri.Afetler.OrderByDescending(a => a.Oncelik(Simdi(veri))).ThenBy(a => a.No))
+            foreach (AfetIhtiyaci ihtiyac in afet.Ihtiyaclar)
+            {
+                int kalan = ihtiyac.Adet - ihtiyac.Teslim - Yolda(veri, ihtiyac.No);
+                foreach (AfetMerkezi merkez in veri.Merkezler.OrderBy(m => Mesafe(m.Kod, afet.Merkez)))
+                {
+                    string anahtar = merkez.Kod + "|" + ihtiyac.Malzeme;
+                    int mevcut;
+                    if (!stoklar.TryGetValue(anahtar, out mevcut) || kalan <= 0) continue;
+                    foreach (AfetAraci arac in merkez.Araclar.OrderByDescending(a => a.Kapasite))
+                    {
+                        if (kalan <= 0 || mevcut <= 0) break;
+                        if (!AracBos(veri, arac.Kod) || kullanilanAraclar.Contains(arac.Kod)) continue;
+                        int km = Mesafe(merkez.Kod, afet.Merkez);
+                        decimal maliyet = Maliyet(arac, km);
+                        if (butceler[merkez.Kod] < maliyet) continue;
+                        int adet = Math.Min(kalan, Math.Min(mevcut, arac.Kapasite));
+                        plan.Add(new SevkiyatPlani(merkez.Kod, afet.Merkez, ihtiyac.Malzeme, arac.Kod, adet, km, maliyet, ihtiyac.No));
+                        mevcut -= adet; kalan -= adet; butceler[merkez.Kod] -= maliyet; kullanilanAraclar.Add(arac.Kod);
+                    }
+                    stoklar[anahtar] = mevcut;
+                }
+            }
+            return plan;
+        }
+
+        public SevkiyatPlani AktarimPlani(string kaynak, string hedef, string kod, int adet, string arac)
+        {
+            AfetVerisi veri = Oku();
+            kaynak = Merkez(veri, kaynak).Kod; hedef = Merkez(veri, hedef).Kod;
+            if (kaynak == hedef) throw new IsKuraliException("Kaynak ve hedef farklı olmalı.");
+            kod = kod.Trim().ToUpperInvariant(); Pozitif(adet);
+            AfetMerkezi merkez = Merkez(veri, kaynak);
+            AfetAraci secilen = merkez.Araclar.Find(a => a.Kod == arac.Trim().ToUpperInvariant());
+            if (secilen == null) throw new IsKuraliException("Araç kaynak merkeze ait değil.");
+            int km = Mesafe(kaynak, hedef);
+            var plan = new SevkiyatPlani(kaynak, hedef, kod, secilen.Kod, adet, km, Maliyet(secilen, km), 0);
+            PlanDogrula(veri, plan);
+            return plan;
+        }
+
+        private static void PlanDogrula(AfetVerisi veri, SevkiyatPlani plan)
+        {
+            Pozitif(plan.Adet);
+            AfetMerkezi kaynak = Merkez(veri, plan.Kaynak);
+            Merkez(veri, plan.Hedef);
+            Urun mal = MalzemeBul(kaynak, plan.Malzeme);
+            AfetAraci arac = kaynak.Araclar.Find(a => a.Kod == plan.Arac);
+            if (mal == null || Kullanilabilir(mal) < plan.Adet) throw new IsKuraliException("Gönderime uygun depo stoğu yetersiz.");
+            if (arac == null || !AracBos(veri, plan.Arac) || arac.Kapasite < plan.Adet) throw new IsKuraliException("Araç dolu, kullanımda veya kapasite yetersiz.");
+            if (Butce(veri, kaynak.Kod) < plan.Maliyet) throw new IsKuraliException("Sevkiyat bütçesi yetersiz.");
+            if (plan.IhtiyacNo != 0)
+            {
+                AfetKaydi afet = veri.Afetler.Find(a => a.Ihtiyaclar.Any(i => i.No == plan.IhtiyacNo));
+                AfetIhtiyaci ihtiyac = afet == null ? null : afet.Ihtiyaclar.Find(i => i.No == plan.IhtiyacNo);
+                if (ihtiyac == null || ihtiyac.Malzeme != plan.Malzeme || afet.Merkez != plan.Hedef ||
+                    ihtiyac.Adet - ihtiyac.Teslim - Yolda(veri, ihtiyac.No) < plan.Adet)
+                    throw new IsKuraliException("İhtiyaç güncellendi. Planı yeniden hazırlayın.");
+            }
+        }
+
+        public List<int> SevkEt(Kullanici kisi, List<SevkiyatPlani> planlar)
+        {
+            Yonetici(kisi);
+            AfetVerisi veri = Oku();
+            var numaralar = new List<int>();
+            foreach (SevkiyatPlani plan in planlar)
+            {
+                PlanDogrula(veri, plan);
+                AfetMerkezi kaynak = Merkez(veri, plan.Kaynak);
+                Urun mal = MalzemeBul(kaynak, plan.Malzeme);
+                StokDegistir(kaynak, mal, -plan.Adet, kisi.Ad, "Sevkiyat çıkışı", Simdi(veri));
+                int no = veri.YeniNumara();
+                veri.Sevkiyatlar.Add(new AfetSevkiyati { No = no, Kaynak = plan.Kaynak, Hedef = plan.Hedef, Malzeme = plan.Malzeme,
+                    Arac = plan.Arac, Adet = plan.Adet, IhtiyacNo = plan.IhtiyacNo, Mesafe = plan.Mesafe, Maliyet = plan.Maliyet,
+                    Cikis = Simdi(veri), TahminiTeslim = Simdi(veri).AddHours((double)Math.Max(1m, plan.Mesafe / 60m)),
+                    Durum = SevkiyatDurumu.Yolda });
+                ButceEkle(veri, kaynak.Kod, -plan.Maliyet, "Sevkiyat #" + no);
+                numaralar.Add(no);
+            }
+            depo.Kaydet(veri); return numaralar;
+        }
+
+        // Merkezi kayıtta değişiklikler tek dosya yazımıyla tamamlanır.
+        public void Teslim(Kullanici kisi, int no, int adet, bool iptal)
+        {
+            DepoYetkisi(kisi);
+            AfetVerisi veri = Oku();
+            AfetSevkiyati sevk = veri.Sevkiyatlar.Find(s => s.No == no && s.Durum == SevkiyatDurumu.Yolda);
+            if (sevk == null) throw new IsKuraliException("Yolda olan sevkiyat bulunamadı.");
+            if (iptal)
+            {
+                Yonetici(kisi);
+                AfetMerkezi merkez = Merkez(veri, sevk.Kaynak);
+                StokDegistir(merkez, MalzemeBul(merkez, sevk.Malzeme), sevk.Kalan, kisi.Ad, "İptal kalan depo dönüşü", Simdi(veri));
+                sevk.Durum = SevkiyatDurumu.Iptal;
+            }
+            else
+            {
+                Pozitif(adet);
+                if (adet > sevk.Kalan) throw new IsKuraliException("Teslim adedi kalan miktarı aşamaz.");
+                if (sevk.IhtiyacNo == 0)
+                {
+                    AfetMerkezi hedef = Merkez(veri, sevk.Hedef);
+                    Urun mal = MalzemeBul(hedef, sevk.Malzeme);
+                    if (mal == null)
+                    {
+                        Urun kaynak = MalzemeBul(Merkez(veri, sevk.Kaynak), sevk.Malzeme);
+                        mal = new Urun(kaynak.Kod, kaynak.Ad, kaynak.Kategori, kaynak.AlisFiyati, kaynak.SatisFiyati,
+                            kaynak.Kapasite, kaynak.AltSinir, kaynak.Hedef);
+                        mal.Barkod = hedef.DepoVerisi.Urunler.Any(u => u.Barkod == kaynak.Barkod) ? null : kaynak.Barkod;
+                        hedef.DepoVerisi.Urunler.Add(mal);
+                    }
+                    StokDegistir(hedef, mal, adet, kisi.Ad, "Merkez transferi teslim", Simdi(veri));
+                }
+                else
+                {
+                    AfetIhtiyaci ihtiyac = veri.Afetler.SelectMany(a => a.Ihtiyaclar).Single(i => i.No == sevk.IhtiyacNo);
+                    if (ihtiyac.Teslim + adet > ihtiyac.Adet) throw new IsKuraliException("İhtiyaç miktarı aşıldı.");
+                    ihtiyac.Teslim += adet;
+                }
+                sevk.Teslim += adet;
+                if (sevk.Kalan == 0) sevk.Durum = SevkiyatDurumu.TeslimEdildi;
+            }
+            depo.Kaydet(veri);
+        }
+
+        private static void StokDegistir(AfetMerkezi merkez, Urun mal, int fark, string kisi, string aciklama, DateTime zaman)
+        {
+            if (mal == null) throw new IsKuraliException("Malzeme kaydı bulunamadı.");
+            StokKaydi once = mal.Stok;
+            var stok = new Stok(once, mal.Kapasite);
+            StokHareketi hareket = fark > 0 ? (StokHareketi)new MalKabul(fark) :
+                new SevkiyatCikisi(-fark, Math.Min(mal.Stok.Depo, -fark));
+            hareket.Uygula(stok);
+            mal.Stok = stok.KaydaDonustur();
+            merkez.DepoVerisi.Hareketler.Add(new HareketKaydi { Zaman = zaman, Kullanici = kisi, UrunKodu = mal.Kod, Tur = aciklama,
+                Aciklama = hareket.Ozet(), Once = once, Sonra = mal.Stok });
+        }
+
+        public int EkipEkle(Kullanici kisi, string merkez, string ad, string uzmanlik)
+        {
+            Yonetici(kisi);
+            AfetVerisi veri = Oku();
+            int no = veri.YeniNumara();
+            veri.Ekipler.Add(new AfetPersoneli { No = no, Merkez = Merkez(veri, merkez).Kod, Ad = Temiz(ad), Uzmanlik = Temiz(uzmanlik) });
+            depo.Kaydet(veri); return no;
+        }
+
+        public void GorevVer(Kullanici kisi, int afet, int personel, string aciklama)
+        {
+            Yonetici(kisi);
+            AfetVerisi veri = Oku();
+            AfetBul(veri, afet);
+            if (!veri.Ekipler.Any(e => e.No == personel) || veri.Gorevler.Any(g => g.PersonelNo == personel && g.Durum == GorevDurumu.Acik))
+                throw new IsKuraliException("Ekip bulunamadı veya aktif görevi var.");
+            veri.Gorevler.Add(new AfetGorevi { No = veri.YeniNumara(), PersonelNo = personel, AfetNo = afet, Aciklama = Temiz(aciklama), Durum = GorevDurumu.Acik });
+            depo.Kaydet(veri);
+        }
+
+        public void GorevBitir(Kullanici kisi, int no)
+        {
+            Yonetici(kisi);
+            AfetVerisi veri = Oku();
+            AfetGorevi gorev = veri.Gorevler.Find(g => g.No == no && g.Durum == GorevDurumu.Acik);
+            if (gorev == null) throw new IsKuraliException("Açık görev bulunamadı.");
+            gorev.Durum = GorevDurumu.Tamamlandi;
+            depo.Kaydet(veri);
+        }
+
+        public void SaatIlerlet(Kullanici kisi, int saat)
+        {
+            Yonetici(kisi); Pozitif(saat);
+            if (!demo || saat > 48) throw new IsKuraliException("Demo saati 1–48 saat ilerletilebilir.");
+            AfetVerisi veri = Oku();
+            veri.DemoZamani = veri.DemoZamani.AddHours(saat);
+            depo.Kaydet(veri);
+        }
+
+        public List<string> IhtiyacTahmini(decimal yuzde)
+        {
+            if (yuzde < -100 || yuzde > 200) throw new IsKuraliException("Talep değişimi -100 ile 200 arasında olmalı.");
+            AfetVerisi veri = Oku();
+            var satirlar = new List<string>();
+            foreach (var grup in veri.Afetler.SelectMany(a => a.Ihtiyaclar).GroupBy(i => i.Malzeme))
+            {
+                decimal talep = grup.Sum(i => (decimal)Math.Max(0, i.Adet - i.Teslim));
+                decimal yolda = grup.Sum(i => (decimal)Yolda(veri, i.No));
+                decimal geciken = veri.Sevkiyatlar.Where(s => s.Durum == SevkiyatDurumu.Yolda && s.Malzeme == grup.Key &&
+                    grup.Any(i => i.No == s.IhtiyacNo) && s.TahminiTeslim < Simdi(veri)).Sum(s => (decimal)s.Kalan);
+                decimal stok = veri.Merkezler.SelectMany(m => m.DepoVerisi.Urunler)
+                    .Where(u => u.Aktif && u.Kod == grup.Key).Sum(u => (decimal)Kullanilabilir(u));
+                decimal tedarik = veri.Merkezler.SelectMany(m => m.DepoVerisi.TedarikSiparisleri)
+                    .Where(t => t.UrunKodu == grup.Key && t.TeslimTarihi.Date >= Simdi(veri).Date && t.TeslimTarihi.Date <= Simdi(veri).Date.AddDays(3))
+                    .Sum(t => (decimal)t.Kalan);
+                decimal senaryo = Math.Ceiling(talep * (1 + yuzde / 100m));
+                decimal acik = Math.Max(0, senaryo - stok - (yolda - geciken) - tedarik);
+                satirlar.Add(string.Format("{0} | senaryo {1:0} | hazır {2:0} | yolda {3:0} (geciken {4:0}) | 3 günlük tedarik {5:0} | yeni ihtiyaç {6:0}",
+                    grup.Key, senaryo, stok, yolda, geciken, tedarik, acik));
+            }
+            if (satirlar.Count == 0) satirlar.Add("İhtiyaç kaydı yok.");
+            return satirlar;
+        }
+
+        public void Karantina(Kullanici kisi, string merkezKod, string kod, int adet, string neden)
+        {
+            DepoYetkisi(kisi); Pozitif(adet);
+            AfetVerisi veri = Oku();
+            AfetMerkezi merkez = Merkez(veri, merkezKod);
+            Urun mal = MalzemeBul(merkez, kod.ToUpperInvariant());
+            if (mal == null || mal.Stok.Depo < adet) throw new IsKuraliException("Karantina için depo stoğu yetersiz.");
+            StokKaydi once = mal.Stok;
+            var stok = new Stok(once, mal.Kapasite);
+            stok.Degistir(-adet, 0, 0, adet);
+            mal.Stok = stok.KaydaDonustur();
+            merkez.DepoVerisi.Hareketler.Add(new HareketKaydi { Zaman = Simdi(veri), Kullanici = kisi.Ad, UrunKodu = mal.Kod,
+                Tur = "Karantina", Aciklama = adet + " adet | " + Temiz(neden), Once = once, Sonra = mal.Stok });
+            depo.Kaydet(veri);
+        }
+
+        public string Ozet()
+        {
+            AfetVerisi veri = Oku();
+            var sb = new StringBuilder();
+            sb.AppendLine("AFETNET | " + Simdi(veri).ToString("dd.MM.yyyy HH:mm"));
+            foreach (AfetMerkezi merkez in veri.Merkezler)
+            {
+                sb.AppendFormat("{0} {1} | bütçe {2:N2} TL | boş araç {3}/{4}\n", merkez.Kod, merkez.Ad, Butce(veri, merkez.Kod),
+                    merkez.Araclar.Count(a => AracBos(veri, a.Kod)), merkez.Araclar.Count);
+                foreach (Urun u in merkez.DepoVerisi.Urunler.Where(u => u.Aktif))
+                    sb.AppendFormat("  {0} {1}: depo {2}, raf {3}, ayırılan {4}, karantina {5}\n", u.Kod, u.Ad, u.Stok.Depo, u.Stok.Raf, u.Stok.Ayrilmis, u.Stok.Karantina);
+            }
+            foreach (AfetKaydi afet in veri.Afetler.OrderByDescending(a => a.Oncelik(Simdi(veri))))
+            {
+                sb.AppendFormat("Afet #{0} {1} / {2} | öncelik {3}/100\n", afet.No, afet.Tur, afet.Bolge, afet.Oncelik(Simdi(veri)));
+                foreach (AfetIhtiyaci ihtiyac in afet.Ihtiyaclar)
+                    sb.AppendFormat("  #{0} {1}: ihtiyaç {2}, teslim {3}, yolda {4}, açık {5}\n", ihtiyac.No, ihtiyac.Malzeme,
+                        ihtiyac.Adet, ihtiyac.Teslim, Yolda(veri, ihtiyac.No), ihtiyac.Adet - ihtiyac.Teslim - Yolda(veri, ihtiyac.No));
+            }
+            sb.AppendFormat("Yolda {0} | Geciken {1} | Açık görev {2}\n", veri.Sevkiyatlar.Count(s => s.Durum == SevkiyatDurumu.Yolda),
+                veri.Sevkiyatlar.Count(s => s.Durum == SevkiyatDurumu.Yolda && s.TahminiTeslim < Simdi(veri)), veri.Gorevler.Count(g => g.Durum == GorevDurumu.Acik));
+            return sb.ToString();
+        }
+
+        public string AsistanOzeti()
+        {
+            AfetVerisi veri = Oku();
+            var sb = new StringBuilder("AFET KAYITLARI (yalnız bunlar ihtiyaç bildirimi):\n");
+            foreach (AfetKaydi a in veri.Afetler)
+            {
+                sb.AppendFormat("AFET #{0}: alıcı bölge {1}, koordinasyon {2}, tür {3}, etkilenen {4} kişi.\n",
+                    a.No, a.Bolge, a.Merkez, a.Tur, a.Kisi);
+                foreach (AfetIhtiyaci i in a.Ihtiyaclar)
+                    sb.AppendFormat("İHTİYAÇ #{0}: afet #{1}; {2}; toplam {3}; teslim {4}; yolda {5}; açık {6}.\n",
+                        i.No, a.No, i.Malzeme, i.Adet, i.Teslim, Yolda(veri, i.No), i.Adet - i.Teslim - Yolda(veri, i.No));
+            }
+            sb.AppendLine("KAYNAK DEPOLARI (afet bildirimi değildir):");
+            foreach (AfetMerkezi m in veri.Merkezler)
+            {
+                sb.AppendFormat("{0}: kullanılabilir bütçe {1:0.00} TL; boş araç {2}.\n", m.Kod, Butce(veri, m.Kod),
+                    m.Araclar.Count(a => AracBos(veri, a.Kod)));
+                foreach (Urun u in m.DepoVerisi.Urunler.Where(u => u.Aktif))
+                    sb.AppendFormat("Kaynak {0}; {1}; hazır stok {2}.\n", m.Kod, u.Kod, Kullanilabilir(u));
+            }
+            sb.AppendLine("Gecikmiş sevkiyatlar: " + veri.Sevkiyatlar.Count(s => s.Durum == SevkiyatDurumu.Yolda && s.TahminiTeslim < Simdi(veri)));
+            return sb.ToString();
+        }
+
+        public string AyrintiliRapor()
+        {
+            AfetVerisi veri = Oku();
+            var sb = new StringBuilder(Ozet());
+            sb.AppendLine("\nSEVKİYATLAR");
+            foreach (AfetSevkiyati s in veri.Sevkiyatlar)
+                sb.AppendFormat("#{0} {1} → {2} {3} {4}/{5} | {6} | {7:N2} TL\n", s.No, s.Kaynak, s.Hedef, s.Malzeme, s.Teslim, s.Adet, s.Durum, s.Maliyet);
+            sb.AppendLine("\nBÜTÇE HAREKETLERİ");
+            foreach (AfetButceKaydi b in veri.ButceHareketleri)
+                sb.AppendFormat("#{0} {1} {2:N2} TL {3}\n", b.No, b.Merkez, b.Tutar, b.Aciklama);
+            foreach (AfetMerkezi m in veri.Merkezler)
+                foreach (TedarikSiparisi t in m.DepoVerisi.TedarikSiparisleri)
+                    sb.AppendFormat("{0} tedarik #{1} | {2} | teslim {3} | bekleyen {4} | {5}\n", m.Kod, t.No, t.UrunKodu, t.TeslimAlinan, t.Kalan, t.Tedarikci);
+            sb.AppendLine("\nGÖREVLER");
+            foreach (AfetGorevi g in veri.Gorevler) sb.AppendFormat("#{0} | ekip #{1} | afet #{2} | {3} | {4}\n", g.No, g.PersonelNo, g.AfetNo, g.Aciklama, g.Durum);
+            return sb.ToString();
+        }
+    }
+
+    public sealed class AfetAgRaporu : Rapor, IEkranaYaz, IDosyayaAktar
+    {
+        private static readonly string Ayirac;
+        private static int hazirlanan;
+        private readonly string icerik;
+        private readonly int no;
+
+        static AfetAgRaporu()
+        {
+            Ayirac = new string('=', 44);
+        }
+
+        public AfetAgRaporu(string icerik) : this(icerik, DateTime.Now) { }
+
+        public AfetAgRaporu(string icerik, DateTime tarih) : base(tarih)
+        {
+            this.icerik = icerik;
+            no = ++hazirlanan;
+        }
+
+        public new string Ozet()
+        {
+            return base.Ozet() + " | AFETNET #" + no;
+        }
+
+        public void Yaz() { Console.WriteLine(Ozet() + "\n" + Ayirac + "\n" + icerik); }
+
+        public void Aktar(string yol) { File.WriteAllText(yol, Ozet() + "\n" + Ayirac + "\n" + icerik, Encoding.UTF8); }
+    }
+
+    internal sealed class AfetMenu
+    {
+        private readonly AfetSistemi sistem;
+        private readonly string yol;
+        private readonly bool demo;
+        private readonly AsistanBaglantisi baglanti = new AsistanBaglantisi();
+
+        public AfetMenu(AfetSistemi sistem, string yol, bool demo)
+        {
+            this.sistem = sistem; this.yol = yol; this.demo = demo;
+        }
+
+        public void Baslat()
+        {
+            Console.WriteLine("\nAFETNET | " + (demo ? "DEMO - örnek kayıtlar" : "NORMAL KULLANIM"));
+            while (true)
+            {
+                Kullanici kisi;
+                if (demo)
+                {
+                    Console.WriteLine("[1] Saha görevlisi  [2] Depo görevlisi  [3] Koordinasyon yöneticisi  [0] Geri");
+                    string rol = Oku("Rol");
+                    if (rol == "0") return;
+                    switch (rol)
+                    {
+                        case "1": kisi = new Kullanici("Saha görevlisi", Rol.SahaGorevlisi); break;
+                        case "2": kisi = new Kullanici("Depo görevlisi", Rol.Depocu); break;
+                        case "3": kisi = new Kullanici("Koordinasyon yöneticisi", Rol.Yonetici); break;
+                        default: Console.WriteLine("Rol seçin."); continue;
+                    }
+                }
+                else
+                {
+                    MerkezIsletimi hesaplar = sistem.Hesaplar();
+                    List<PersonelHesabi> kayitlar = sistem.Oku().Personel;
+                    if (kayitlar.Count == 0)
+                    {
+                        Console.WriteLine("İlk kurulum - koordinasyon yöneticisi");
+                        string ad = Oku("Ad soyad (0 geri)");
+                        if (ad == "0") return;
+                        try
+                        {
+                            string pin = PinOku("Yeni PIN");
+                            if (pin != PinOku("PIN tekrar")) { Console.WriteLine("PIN'ler eşleşmiyor."); continue; }
+                            kisi = hesaplar.IlkYoneticiKaydi(ad, pin);
+                        }
+                        catch (IsKuraliException e) { Console.WriteLine(e.Message); continue; }
+                    }
+                    else
+                    {
+                        foreach (PersonelHesabi p in kayitlar)
+                            Console.WriteLine("[{0}] {1} | {2}", p.No, p.Ad, RolAdi(p.Rol));
+                        string secim = Oku("Hesap (0 geri)");
+                        if (secim == "0") return;
+                        int no;
+                        if (!int.TryParse(secim, out no) || !kayitlar.Any(p => p.No == no)) { Console.WriteLine("Hesap bulunamadı."); continue; }
+                        kisi = hesaplar.GirisYap(no, PinOku("PIN"));
+                        if (kisi == null) { Console.WriteLine("PIN yanlış."); continue; }
+                    }
+                }
+                Oturum(kisi);
+            }
+        }
+
+        private void Oturum(Kullanici kisi)
+        {
+            while (true)
+            {
+                Console.WriteLine("\nAFETNET | " + RolAdi(kisi.Rol));
+                Console.WriteLine("[1] Koordinasyon paneli   [2] Merkez deposu   [3] Afet ve ihtiyaçlar   [4] Sevkiyat takibi");
+                Console.WriteLine("[5] Ekip ve görevler   [6] Akıllı asistan");
+                if (kisi.Rol == Rol.Yonetici)
+                    Console.WriteLine("[7] Afet bildir / ihtiyaç aç   [8] Merkez transferi   [9] Sevkiyat planla\n[10] Bütçe ve bağış   [11] Ekip yönetimi   [12] Rapor / yedek   [13] Personel hesapları");
+                if (kisi.Rol == Rol.Yonetici && demo) Console.WriteLine("[14] Demo saati / senaryo");
+                if (kisi.Rol != Rol.SahaGorevlisi) Console.WriteLine("[15] Sevkiyat teslim / iptal   [16] Hasarlı / SKT geçmiş malzeme karantinası");
+                Console.WriteLine("[0] Oturumu kapat");
+                try
+                {
+                    string secim = Oku("Seçim");
+                    if (secim == "0") return;
+                    switch (secim)
+                    {
+                        case "1": Console.WriteLine(sistem.Ozet()); break;
+                        case "2":
+                            string merkez = MerkezSec();
+                            new KonsolMenu(sistem.MerkezAc(merkez), yol, demo).AfetDepoOturumu(kisi);
+                            break;
+                        case "3": AfetleriYaz(); break;
+                        case "4": SevkiyatlariYaz(); break;
+                        case "5": EkipleriYaz(); break;
+                        case "6": Asistan(kisi); break;
+                        case "7": Yetki(kisi); AfetIslemleri(kisi); break;
+                        case "8": Yetki(kisi); Aktarim(kisi); break;
+                        case "9": Yetki(kisi); Plan(kisi); break;
+                        case "10": Yetki(kisi); ButceMenusu(kisi); break;
+                        case "11": Yetki(kisi); EkipMenusu(kisi); break;
+                        case "12": Yetki(kisi); Rapor(); break;
+                        case "13": Yetki(kisi); HesapEkle(kisi); break;
+                        case "14": Yetki(kisi); if (!demo) throw new IsKuraliException("Demo gerekli."); Simulasyon(kisi); break;
+                        case "15":
+                            if (kisi.Rol == Rol.SahaGorevlisi) throw new IsKuraliException("Depo veya yönetici yetkisi gerekiyor.");
+                            Teslim(kisi); break;
+                        case "16":
+                            if (kisi.Rol == Rol.SahaGorevlisi) throw new IsKuraliException("Depo yetkisi gerekiyor.");
+                            string karantinaMerkez = MerkezSec();
+                            string malzeme = Oku("Malzeme kodu");
+                            int adet = Sayi("Karantina miktarı");
+                            string neden = Oku("Gerekçe (hasar, SKT vb.)");
+                            if (Onay()) { sistem.Karantina(kisi, karantinaMerkez, malzeme, adet, neden); Console.WriteLine("Karantina kaydedildi."); }
+                            break;
+                        default: Console.WriteLine("Geçerli bir seçenek girin."); break;
+                    }
+                }
+                catch (IsKuraliException e) { Console.WriteLine(e.Message); }
+                catch (FormatException) { Console.WriteLine("Girdi biçimi hatalı."); }
+                catch (OverflowException) { Console.WriteLine("Sayı çok büyük."); }
+                catch (IOException) { Console.WriteLine("Dosya işlemi tamamlanamadı."); }
+                catch (UnauthorizedAccessException) { Console.WriteLine("Dosya erişim izni yok."); }
+            }
+        }
+
+        private static string RolAdi(Rol rol)
+        {
+            if (rol == Rol.Yonetici) return "Koordinasyon yöneticisi";
+            return rol == Rol.Depocu ? "Depo görevlisi" : "Saha görevlisi";
+        }
+
+        private static void Yetki(Kullanici kisi)
+        {
+            if (kisi.Rol != Rol.Yonetici) throw new IsKuraliException("Yönetici yetkisi gerekiyor.");
+        }
+
+        private string MerkezSec()
+        {
+            foreach (AfetMerkezi m in sistem.Oku().Merkezler) Console.WriteLine("{0} | {1}", m.Kod, m.Ad);
+            return AfetSistemi.Merkez(sistem.Oku(), Oku("Merkez kodu")).Kod;
+        }
+
+        private void AfetleriYaz()
+        {
+            AfetVerisi veri = sistem.Oku();
+            foreach (AfetKaydi a in veri.Afetler.OrderByDescending(a => a.Oncelik(sistem.Simdi(veri))))
+            {
+                Console.WriteLine("#{0} {1} | {2} | {3} kişi | öncelik {4}/100", a.No, a.Tur, a.Bolge, a.Kisi, a.Oncelik(sistem.Simdi(veri)));
+                foreach (AfetIhtiyaci i in a.Ihtiyaclar)
+                    Console.WriteLine("  #{0} {1} | ihtiyaç {2} | teslim {3} | yolda {4} | açık {5}", i.No, i.Malzeme, i.Adet, i.Teslim,
+                        AfetSistemi.Yolda(veri, i.No), i.Adet - i.Teslim - AfetSistemi.Yolda(veri, i.No));
+            }
+            if (veri.Afetler.Count == 0) Console.WriteLine("Afet kaydı yok.");
+        }
+
+        private void AfetIslemleri(Kullanici kisi)
+        {
+            AfetleriYaz();
+            Console.WriteLine("[1] Yeni afet  [2] İhtiyaç ekle  [0] Geri");
+            string secim = Oku("Seçim");
+            if (secim == "1")
+            {
+                Console.WriteLine("[1] Deprem [2] Sel [3] Yangın [4] Diğer");
+                int no = sistem.AfetAc(kisi, (AfetTuru)Sayi("Tür"), Oku("Bölge"), MerkezSec(), Sayi("Etkilenen kişi"), Sayi("Şiddet (1-5)"));
+                Console.WriteLine("Afet kaydedildi #" + no);
+            }
+            else if (secim == "2")
+            {
+                int no = sistem.IhtiyacEkle(kisi, Sayi("Afet no"), Oku("Malzeme kodu"), Sayi("İhtiyaç adedi"));
+                Console.WriteLine("İhtiyaç kaydedildi #" + no);
+            }
+        }
+
+        private void SevkiyatlariYaz()
+        {
+            AfetVerisi veri = sistem.Oku();
+            var tablo = new RaporTablosu<AfetSevkiyati>(
+                new[] { "No", "Kaynak", "Hedef", "Malzeme", "Teslim", "Araç", "Tahmini", "Durum" },
+                s => new[] { s.No.ToString(), s.Kaynak, s.Hedef, s.Malzeme, s.Teslim + "/" + s.Adet, s.Arac,
+                    s.TahminiTeslim.ToString("dd.MM HH:mm"),
+                    s.Durum == SevkiyatDurumu.Yolda && s.TahminiTeslim < sistem.Simdi(veri) ? "Gecikti" : s.Durum.ToString() });
+            tablo.Yaz(veri.Sevkiyatlar);
+        }
+
+        private void Aktarim(Kullanici kisi)
+        {
+            Console.WriteLine("Kaynak merkez"); string kaynak = MerkezSec();
+            Console.WriteLine("Hedef merkez"); string hedef = MerkezSec();
+            foreach (AfetAraci a in AfetSistemi.Merkez(sistem.Oku(), kaynak).Araclar)
+                Console.WriteLine("{0} | kapasite {1}", a.Kod, a.Kapasite);
+            SevkiyatPlani plan = sistem.AktarimPlani(kaynak, hedef, Oku("Malzeme kodu"), Sayi("Adet"), Oku("Araç kodu"));
+            Console.WriteLine(plan);
+            if (Onay()) Console.WriteLine("Sevkiyat kaydedildi #" + sistem.SevkEt(kisi, new List<SevkiyatPlani> { plan })[0]);
+        }
+
+        private void Plan(Kullanici kisi)
+        {
+            List<SevkiyatPlani> plan = sistem.Planla();
+            Console.WriteLine("\nKOORDİNASYON PLANI | Öncelik, stok, mesafe, boş araç ve bütçe");
+            if (plan.Count == 0) { Console.WriteLine("Yeni sevkiyat önerisi yok. Stok, bütçe, araç ve açık ihtiyaçları kontrol edin."); return; }
+            foreach (SevkiyatPlani satir in plan) Console.WriteLine(satir);
+            Console.WriteLine("Toplam {0} adet | tahmini yakıt {1:N2} TL", plan.Sum(p => p.Adet), plan.Sum(p => p.Maliyet));
+            if (Onay()) Console.WriteLine("Sevkiyatlar kaydedildi: " + string.Join(", ", sistem.SevkEt(kisi, plan)));
+        }
+
+        private void Teslim(Kullanici kisi)
+        {
+            SevkiyatlariYaz();
+            int no = Sayi("Sevkiyat no (0 geri)");
+            if (no == 0) return;
+            bool iptal = kisi.Rol == Rol.Yonetici && Oku("Kalanı iptal etmek için I, teslim için Enter") == "I";
+            int adet = iptal ? 0 : Sayi("Teslim alınan adet");
+            Console.WriteLine(iptal ? "Kalan miktar kaynak depoya döner; çıkış yakıt gideri korunur." : "Teslim kaydını doğrulayın.");
+            if (Onay()) { sistem.Teslim(kisi, no, adet, iptal); Console.WriteLine("Sevkiyat güncellendi."); }
+        }
+
+        private void ButceMenusu(Kullanici kisi)
+        {
+            AfetVerisi veri = sistem.Oku();
+            foreach (AfetMerkezi m in veri.Merkezler) Console.WriteLine("{0}: {1:N2} TL", m.Kod, AfetSistemi.Butce(veri, m.Kod));
+            foreach (AfetButceKaydi b in veri.ButceHareketleri.Skip(Math.Max(0, veri.ButceHareketleri.Count - 10)))
+                Console.WriteLine("#{0} {1} {2:+0.00;-0.00} TL {3}", b.No, b.Merkez, b.Tutar, b.Aciklama);
+            Console.WriteLine("[1] Bağış girişi  [2] Gider kaydı  [0] Geri");
+            string secim = Oku("Seçim");
+            if (secim != "1" && secim != "2") return;
+            string merkez = MerkezSec();
+            decimal tutar = Convert.ToDecimal(Oku("Tutar (TL)"), CultureInfo.CurrentCulture);
+            if (tutar <= 0) throw new IsKuraliException("Tutar pozitif olmalı.");
+            string aciklama = Oku("Açıklama");
+            if (Onay()) sistem.ButceIslemi(kisi, merkez, secim == "1" ? tutar : -tutar, aciklama);
+        }
+
+        private void EkipleriYaz()
+        {
+            AfetVerisi veri = sistem.Oku();
+            foreach (AfetPersoneli e in veri.Ekipler)
+                Console.WriteLine("#{0} {1} | {2} | {3} | {4}", e.No, e.Ad, e.Merkez, e.Uzmanlik,
+                    veri.Gorevler.Any(g => g.PersonelNo == e.No && g.Durum == GorevDurumu.Acik) ? "Görevde" : "Müsait");
+            foreach (AfetGorevi g in veri.Gorevler) Console.WriteLine("Görev #{0} | ekip #{1} | afet #{2} | {3} | {4}", g.No, g.PersonelNo, g.AfetNo, g.Aciklama, g.Durum);
+        }
+
+        private void EkipMenusu(Kullanici kisi)
+        {
+            EkipleriYaz();
+            Console.WriteLine("[1] Ekip kaydı  [2] Görev ata  [3] Görev tamamla  [4] Hızlı görev öner  [0] Geri");
+            string secim = Oku("Seçim");
+            if (secim == "1") Console.WriteLine("Ekip #" + sistem.EkipEkle(kisi, MerkezSec(), Oku("Ekip veya gönüllü adı"), Oku("Uzmanlık")));
+            else if (secim == "2") sistem.GorevVer(kisi, Sayi("Afet no"), Sayi("Ekip no"), Oku("Görev"));
+            else if (secim == "3") sistem.GorevBitir(kisi, Sayi("Görev no"));
+            else if (secim == "4")
+            {
+                AfetVerisi veri = sistem.Oku();
+                AfetKaydi afet = veri.Afetler.Where(a => a.Ihtiyaclar.Any(i => i.Teslim < i.Adet)).OrderByDescending(a => a.Oncelik(sistem.Simdi(veri))).FirstOrDefault();
+                if (afet == null) { Console.WriteLine("Açık ihtiyaç yok."); return; }
+                AfetPersoneli ekip = veri.Ekipler.Where(e => !veri.Gorevler.Any(g => g.PersonelNo == e.No && g.Durum == GorevDurumu.Acik))
+                    .OrderByDescending(e => e.Merkez == afet.Merkez).ThenByDescending(e => e.Uzmanlik.IndexOf("lojistik", StringComparison.OrdinalIgnoreCase) >= 0).FirstOrDefault();
+                if (ekip == null) { Console.WriteLine("Müsait ekip yok."); return; }
+                Console.WriteLine("Öneri: {0} | afet #{1} | ihtiyaç ve teslimat koordinasyonu", ekip.Ad, afet.No);
+                if (Onay()) sistem.GorevVer(kisi, afet.No, ekip.No, "İhtiyaç ve teslimat koordinasyonu");
+            }
+        }
+
+        private void Asistan(Kullanici kisi)
+        {
+            using (var asistan = new YerelAsistan(baglanti))
+            {
+                while (true)
+                {
+                    Console.WriteLine("\nAFETNET ASİSTANI");
+                    Console.WriteLine("[1] Ağ durum analizi (modelsiz)  [2] Model ile soru / operasyon yorumu  [3] Model ayarı");
+                    Console.WriteLine("[7] Talep ve tedarik senaryosu");
+                    if (kisi.Rol == Rol.Yonetici) Console.WriteLine("[4] Akıllı sevkiyat planı  [5] Ekip önerisi / görev  [6] Tedarik asistanı");
+                    Console.WriteLine("[0] Geri");
+                    string secim = Oku("Seçim");
+                    if (secim == "0") return;
+                    if (secim == "1")
+                    {
+                        Console.WriteLine(sistem.Ozet());
+                        foreach (SevkiyatPlani p in sistem.Planla()) Console.WriteLine("Öneri: " + p);
+                    }
+                    else if (secim == "2")
+                    {
+                        string soru = Oku("Sorunuz (ör. Yarın neye öncelik verelim?)");
+                        var planlar = sistem.Planla();
+                        string onizleme = string.Join("\n", planlar.Select(p => p.ToString()));
+                        Console.WriteLine("Sistem planı (onaysız):");
+                        Console.WriteLine(onizleme == "" ? "Yeni plan yok." : onizleme);
+                        Console.WriteLine("Model yorumu (öneri, sistem kayıtlarıyla doğrulayın):");
+                        Console.WriteLine(asistan.AfetYorumla(sistem.AsistanOzeti() + "\nONAYSIZ PLANLAR:\n" + onizleme, soru));
+                    }
+                    else if (secim == "3") KonsolMenu.ModelAyarla(asistan, baglanti);
+                    else if (secim == "7")
+                    {
+                        string girdi = Oku("İhtiyaç değişimi % (Enter: 0)");
+                        decimal yuzde = girdi == "" ? 0 : Convert.ToDecimal(girdi, CultureInfo.CurrentCulture);
+                        foreach (string satir in sistem.IhtiyacTahmini(yuzde)) Console.WriteLine(satir);
+                        Console.WriteLine("Geciken sevkiyatlar hazır miktara eklenmedi; gerektiğinde iptal ve yeni plan kullanılabilir.");
+                    }
+                    else if (secim == "4" && kisi.Rol == Rol.Yonetici) Plan(kisi);
+                    else if (secim == "5" && kisi.Rol == Rol.Yonetici) EkipMenusu(kisi);
+                    else if (secim == "6" && kisi.Rol == Rol.Yonetici)
+                        new KonsolMenu(sistem.MerkezAc(MerkezSec()), yol, demo).AfetDepoOturumu(kisi);
+                    else Console.WriteLine("Geçersiz seçim.");
+                }
+            }
+        }
+
+        private void Rapor()
+        {
+            var rapor = new AfetAgRaporu(sistem.AyrintiliRapor(), sistem.Simdi(sistem.Oku()));
+            IEkranaYaz ekran = rapor;
+            ekran.Yaz();
+            Console.WriteLine("[1] TXT rapor kaydet  [2] XML yedek al  [0] Geri");
+            string secim = Oku("Seçim");
+            if (secim != "1" && secim != "2") return;
+            string klasor = Path.Combine(Path.GetDirectoryName(yol), "Raporlar");
+            Directory.CreateDirectory(klasor);
+            string dosya = Path.Combine(klasor, "AFETNET-" + Guid.NewGuid().ToString("N").Substring(0, 10) + (secim == "1" ? ".txt" : ".xml"));
+            if (secim == "1")
+            {
+                IDosyayaAktar aktar = rapor;
+                aktar.Aktar(dosya);
+            }
+            else DosyaDeposu.YedekKaydet(sistem.Oku(), dosya);
+            Console.WriteLine("Kaydedildi: " + dosya);
+        }
+
+        private void HesapEkle(Kullanici kisi)
+        {
+            if (demo) throw new IsKuraliException("Demo oturumunda hesap açılmaz.");
+            string ad = Oku("Ad soyad");
+            Console.WriteLine("[1] Saha görevlisi  [2] Depo görevlisi");
+            string secim = Oku("Rol");
+            if (secim != "1" && secim != "2") return;
+            string pin = PinOku("Yeni PIN");
+            if (pin != PinOku("PIN tekrar")) throw new IsKuraliException("PIN'ler eşleşmiyor.");
+            sistem.Hesaplar().GorevliKaydet(kisi, ad, secim == "1" ? Rol.SahaGorevlisi : Rol.Depocu, pin);
+            Console.WriteLine("Personel hesabı hazır.");
+        }
+
+        private void Simulasyon(Kullanici kisi)
+        {
+            Console.WriteLine("[1] Saat ilerlet  [2] Sel senaryosu  [3] Yangın senaryosu  [0] Geri");
+            string secim = Oku("Seçim");
+            if (secim == "1") sistem.SaatIlerlet(kisi, Sayi("Saat"));
+            else if (secim == "2" || secim == "3")
+            {
+                bool sel = secim == "2";
+                if (!Onay()) return;
+                int no = sistem.AfetAc(kisi, sel ? AfetTuru.Sel : AfetTuru.Yangin, sel ? "İstanbul örnek saha" : "Ankara örnek saha",
+                    sel ? "IST" : "ANK", sel ? 900 : 500, sel ? 4 : 3);
+                sistem.IhtiyacEkle(kisi, no, "BAT", sel ? 250 : 150);
+                sistem.IhtiyacEkle(kisi, no, "SU", sel ? 400 : 300);
+                Console.WriteLine("Örnek senaryo kaydedildi #" + no);
+            }
+        }
+
+        private static bool Onay() { return Oku("Kaydetmek için ONAY (Enter iptal)") == "ONAY"; }
+        public static string Oku(string metin)
+        {
+            Console.Write(metin + ": ");
+            string girdi = Console.ReadLine();
+            if (girdi == null) throw new EndOfStreamException();
+            return girdi.Trim();
+        }
+        private static int Sayi(string metin)
+        {
+            string girdi;
+            do { girdi = Oku(metin); } while (girdi == "");
+            return Convert.ToInt32(girdi, CultureInfo.CurrentCulture);
+        }
+
+        private static string PinOku(string metin)
+        {
+            if (Console.IsInputRedirected) return Oku(metin);
+            Console.Write(metin + ": ");
+            var pin = new StringBuilder();
+            while (true)
+            {
+                ConsoleKeyInfo tus = Console.ReadKey(true);
+                if (tus.Key == ConsoleKey.Enter) { Console.WriteLine(); return pin.ToString(); }
+                if (tus.Key == ConsoleKey.Backspace) { if (pin.Length > 0) pin.Length--; }
+                else if (!char.IsControl(tus.KeyChar) && pin.Length < 64) pin.Append(tus.KeyChar);
+            }
+        }
+    }
+
 }

@@ -6,8 +6,8 @@
     <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
     <ProjectGuid>{56FC0F1F-1AC1-4CFB-9A6D-73B443A99AC4}</ProjectGuid>
     <OutputType>Exe</OutputType>
-    <RootNamespace>MagazaKontrol</RootNamespace>
-    <AssemblyName>MagazaKontrol</AssemblyName>
+    <RootNamespace>AfetNet</RootNamespace>
+    <AssemblyName>AfetNet</AssemblyName>
     <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
     <LangVersion>7.3</LangVersion>
     <OutputPath>bin\$(Configuration)\</OutputPath>

@@ -1,9 +1,9 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
-title Magaza Kontrol - Windows
-echo Magaza Kontrol Sistemi
+title AFETNET - Windows
+echo AFETNET Afet Koordinasyon
 echo.
-if not exist "%~dp0MagazaKontrol.exe" goto missing
+if not exist "%~dp0AfetNet.exe" goto missing
 echo [1] Yapay zeka olmadan baslat - kurulum ve indirme gerekmez
 echo [2] Yerel yapay zeka ile baslat - gerekirse Ollama ve modeli indir
 echo [0] Cikis
@@ -16,13 +16,13 @@ if errorlevel 1 goto standard
 exit /b 0
 
 :standard
-echo Magaza Kontrol Sistemi aciliyor...
+echo AFETNET Afet Koordinasyon aciliyor...
 goto run_app
 
 :ai
 echo Yerel yapay zeka hazirlaniyor...
 echo.
-set "MAGAZA_OLLAMA_CACHE=%LOCALAPPDATA%\MagazaKontrol-Ollama"
+set "MAGAZA_OLLAMA_CACHE=%LOCALAPPDATA%\AfetNet-Ollama"
 set "MAGAZA_OLLAMA_EXE="
 set "OLLAMA_HOST=127.0.0.1:11434"
 
@@ -121,7 +121,7 @@ call :model_ready
 if errorlevel 1 goto fallback
 
 :launch
-echo Yerel model hazir. Magaza Kontrol aciliyor...
+echo Yerel model hazir. AFETNET aciliyor...
 goto run_app
 
 :cleanup_failure
@@ -131,19 +131,19 @@ rmdir /s /q "%MAGAZA_OLLAMA_STAGE%" 2>nul
 echo.
 echo Yerel yapay zeka bu bilgisayarda hazirlanamadi.
 echo Internet baglantisini, disk alanini ve varsa Ollama hata kaydini kontrol edin.
-echo Magaza Kontrol aciliyor. Kurulum tekrar bu baslaticidan denenebilir.
+echo AFETNET aciliyor. Kurulum tekrar bu baslaticidan denenebilir.
 echo.
 
 :run_app
 pushd "%~dp0"
-"%~dp0MagazaKontrol.exe"
+"%~dp0AfetNet.exe"
 set "APP_EXIT=%ERRORLEVEL%"
 popd
 if not "%APP_EXIT%"=="0" pause
 exit /b %APP_EXIT%
 
 :missing
-echo MagazaKontrol.exe bulunamadi. ZIP dosyasinin tamamini cikartin.
+echo AfetNet.exe bulunamadi. ZIP dosyasinin tamamini cikartin.
 pause
 exit /b 1
 
