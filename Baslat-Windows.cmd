@@ -1,11 +1,11 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
 title AFETNET - Windows
-echo AFETNET Afet Koordinasyon
+echo AFETNET - Afet Koordinasyon
 echo.
 if not exist "%~dp0AfetNet.exe" goto missing
-echo [1] Yapay zeka olmadan baslat - kurulum ve indirme gerekmez
-echo [2] Yerel yapay zeka ile baslat - gerekirse Ollama ve modeli indir
+echo [1] Model indirmeden baslat
+echo [2] Yerel asistan ile baslat (gerekirse Ollama kurulur)
 echo [0] Cikis
 echo.
 choice.exe /c 120 /n /m "Seciminiz: "
@@ -16,7 +16,7 @@ if errorlevel 1 goto standard
 exit /b 0
 
 :standard
-echo AFETNET Afet Koordinasyon aciliyor...
+echo AFETNET aciliyor...
 goto run_app
 
 :ai
