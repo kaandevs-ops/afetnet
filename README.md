@@ -1,156 +1,156 @@
-# Mağaza Kontrol Sistemi
+# AFETNET | Disaster Coordination & Logistics
 
-**Store operations, inventory management and AI-assisted decision support in a single C# console application.**
+**A single-file C# console application for coordinating simulated disaster response across three regional logistics centers.**
 
 ![C# 7.3](https://img.shields.io/badge/C%23-7.3-512BD4?logo=csharp&logoColor=white)
 ![.NET Framework](https://img.shields.io/badge/.NET%20Framework-4.8-512BD4?logo=dotnet)
 ![Windows](https://img.shields.io/badge/Platform-Windows-0078D4?logo=windows)
 ![Optional AI](https://img.shields.io/badge/AI-Ollama%20%7C%20API-0F766E)
+![Data](https://img.shields.io/badge/Storage-XML-475569)
 ![Project](https://img.shields.io/badge/University-Final%20Project-475569)
 
-[Download for Windows](https://github.com/kaandevs-ops/magaza-kontrol-sistemi/releases/latest) · [Demo gallery](#demo-gallery) · [Features](#features) · [Getting started](#getting-started) · [Architecture](#architecture)
+[Download for Windows](https://github.com/kaandevs-ops/afetnet/releases/latest) · [Demo gallery](#demo-gallery) · [Features](#features) · [Architecture](#architecture) · [Course coverage](#course-coverage)
 
-![Manager dashboard showing the store status, stock alerts and operational priorities](assets/screenshots/manager-dashboard.png)
+![AFETNET dashboard showing three centers, supply stocks, budgets and an incident](assets/screenshots/coordination-dashboard.png)
 
 ## Overview
 
-Mağaza Kontrol Sistemi brings cashier, warehouse and manager workflows into one Turkish-language console application. It models a store's daily operations, from barcode sales and inventory movements to cash reconciliation, procurement, customer reservations and management reports.
+AFETNET models coordinated emergency logistics across Ankara, İstanbul and İzmir. Each center has its own inventory, vehicles, operational funds and personnel. A shared coordination layer registers incidents, calculates outstanding supply needs, plans dispatches and tracks partial or delayed deliveries.
 
-The application uses a single C# source file and XML storage. Its optional assistant combines store-specific rules, local language models and compatible cloud APIs to help users assess priorities, prepare plans and review operational decisions. The core application runs without an AI model or an internet connection.
+This university final project builds on the existing store operations codebase, including its validated inventory changes, role authentication, XML persistence, procurement workflows, reporting utilities and optional model connections. These components now support the disaster logistics context.
 
-Designed as a university final project for **Temel Programlama**, the system demonstrates structured programming, data management, validation, object-oriented programming and practical business logic through connected workflows.
+The response workflows use educational sample data and simplified quantities, fuel costs and travel distances. AFETNET is intended for classroom demonstration and software portfolio presentation.
 
 ## Demo gallery
 
-The following captures reproduce actual console output from the demo application using sample store records. They were rendered from the managed executable running on a local .NET host. The MP4 walkthroughs present those captures in workflow order.
+The screenshots reproduce real Turkish console output obtained by executing the compiled application on a local .NET host. Video walkthroughs arrange those captures in workflow order.
 
-| Point of sale and customers | Inventory and management |
+| Coordination | Logistics |
 | --- | --- |
-| [![Entry and roles](assets/screenshots/overview.png)](assets/screenshots/overview.png) | [![Warehouse capacity](assets/screenshots/warehouse.png)](assets/screenshots/warehouse.png) |
-| Application entry and roles | Shelf capacity, warehouse stock and refill needs |
-| [![Product catalog](assets/screenshots/product-catalog.png)](assets/screenshots/product-catalog.png) | [![Stock count](assets/screenshots/stock-count.png)](assets/screenshots/stock-count.png) |
-| Product and stock lookup | Batch stock count with approval |
-| [![Checkout](assets/screenshots/checkout.png)](assets/screenshots/checkout.png) | [![Daily report](assets/screenshots/daily-report.png)](assets/screenshots/daily-report.png) |
-| Discount, split payment and receipt | Daily financial totals and next-day priorities |
-| [![Reservations](assets/screenshots/reservation.png)](assets/screenshots/reservation.png) | [![Period report](assets/screenshots/period-report.png)](assets/screenshots/period-report.png) |
-| Customer reservation lookup | Multi-day sales and product performance |
-| [![Refunds](assets/screenshots/returns.png)](assets/screenshots/returns.png) | [![Campaign simulation](assets/screenshots/campaign.png)](assets/screenshots/campaign.png) |
-| Refund preview and payment allocation | Discount impact simulation |
-| [![Shopping advisor](assets/screenshots/shopping-advisor.png)](assets/screenshots/shopping-advisor.png) | [![Manager dashboard](assets/screenshots/manager-dashboard.png)](assets/screenshots/manager-dashboard.png) |
-| Shopping suggestions within a budget | Store status and operational priorities |
+| [![Entry and roles](assets/screenshots/overview.png)](assets/screenshots/overview.png) | [![Warehouse inventory](assets/screenshots/warehouse.png)](assets/screenshots/warehouse.png) |
+| Demo and normal mode | Center-specific material records and barcodes |
+| [![Incident needs](assets/screenshots/incident-needs.png)](assets/screenshots/incident-needs.png) | [![Warehouse capacity](assets/screenshots/warehouse-capacity.png)](assets/screenshots/warehouse-capacity.png) |
+| Incident severity and remaining requirements | Shelf capacity and stock preparation |
+| [![Allocation plan](assets/screenshots/allocation-plan.png)](assets/screenshots/allocation-plan.png) | [![Center transfer](assets/screenshots/center-transfer.png)](assets/screenshots/center-transfer.png) |
+| Approval-based allocation from three centers | Direct center-to-center shipment |
+| [![Dispatch tracking](assets/screenshots/dispatch-tracking.png)](assets/screenshots/dispatch-tracking.png) | [![Partial delivery](assets/screenshots/partial-delivery.png)](assets/screenshots/partial-delivery.png) |
+| Six planned shipments | Partial receipt with outstanding quantities |
+| [![Multi-incident](assets/screenshots/multi-incident.png)](assets/screenshots/multi-incident.png) | [![Delayed delivery](assets/screenshots/delayed-delivery.png)](assets/screenshots/delayed-delivery.png) |
+| Simultaneous incident simulation | Overdue shipments |
+| [![Finance](assets/screenshots/finance.png)](assets/screenshots/finance.png) | [![Quarantine](assets/screenshots/quarantine.png)](assets/screenshots/quarantine.png) |
+| Funding and transport costs | Damaged or expired stock quarantine |
+| [![Team assignment](assets/screenshots/team-assignment.png)](assets/screenshots/team-assignment.png) | [![Report](assets/screenshots/report.png)](assets/screenshots/report.png) |
+| Available team and incident assignment | Consolidated TXT report and XML backup |
 
-### Assistant and decision support
+### Assistant and procurement
 
-| Operational planning | Research and procurement |
+| Planning | Research and model |
 | --- | --- |
-| [![Offline assistant](assets/screenshots/quick-assistant.png)](assets/screenshots/quick-assistant.png) | [![Procurement approval](assets/screenshots/procurement.png)](assets/screenshots/procurement.png) |
-| Quick questions about live store state | Review and approve a proposed purchase order |
 | [![Demand scenario](assets/screenshots/demand-scenario.png)](assets/screenshots/demand-scenario.png) | [![Supplier ranking](assets/screenshots/supplier-ranking.png)](assets/screenshots/supplier-ranking.png) |
-| What-if demand and stock planning | Weighted supplier scoring using sample offers |
-| [![Local AI](assets/screenshots/local-ai.png)](assets/screenshots/local-ai.png) | Local model run with Ollama and llama3.1:8b |
+| Demand growth, ready stock, overdue deliveries and procurement gap | Weighted supplier scoring using sample offers |
+| [![Local AI](assets/screenshots/local-ai.png)](assets/screenshots/local-ai.png) | Local Ollama run with rule-based allocation and model commentary |
 
 ### Video walkthroughs
 
 | Video | Contents |
 | --- | --- |
-| [Retail workflow (MP4)](assets/videos/retail-workflow.mp4) | Entry, products, customer advice, checkout, reservations and refunds |
-| [Warehouse and management (MP4)](assets/videos/warehouse-and-management.mp4) | Dashboard, stock, counts, sales reports and campaign simulation |
-| [Assistant workflow (MP4)](assets/videos/assistant-workflow.mp4) | Offline queries, demand scenarios, purchase orders, supplier scoring and local AI |
+| [Coordination workflow (MP4)](assets/videos/coordination-workflow.mp4) | Entry, center dashboard, incident, allocation, dispatch and multi-incident scenario |
+| [Logistics workflow (MP4)](assets/videos/logistics-workflow.mp4) | Center stocks, capacity, transfer, quarantine, overdue deliveries, finance and report |
+| [Assistant workflow (MP4)](assets/videos/assistant-workflow.mp4) | Rule-based allocation, demand scenario, team assignment, supplier score and local model |
 
 ## Features
 
-| Area | Capabilities |
+| Module | Capabilities |
 | --- | --- |
-| Cashier | Barcode lookup, multi-item sales, discounts, cash/card split payments, change calculation, receipts and returns |
-| Customer service | Product search, budget-based shopping suggestions, reservations and collection |
-| Warehouse | Warehouse-to-shelf transfers, shelf capacity, inventory counts, quarantine stock and delivery receiving |
-| Management | Role-based access, cash movements, cash reconciliation, daily and period reports, campaign planning |
-| Procurement | Critical-stock forecasts, order quantities, partial deliveries, overdue orders and replacement planning |
-| Assistant | Store queries, shift plans, local/API model selection, demand scenarios, research and approval-based operations |
-| Data | XML persistence, separate demo records, backups and input validation |
+| Coordination | ANK, IST and IZM centers with separate stock records and a shared dashboard |
+| Incident management | Incident type, region, severity, population, incident priority and item requirements |
+| Inventory | Material catalogue, barcode lookup, warehouse receipt, shelf movements, stock counts, quarantine and value reports |
+| Logistics | Vehicle load capacity, sample distances, estimated fuel cost, inter-center transfer, incident dispatch, partial receipt, overdue tracking and cancellation |
+| Funding | Donations, manual expenses, transport costs, procurement commitments and available center budget |
+| Personnel | Field, warehouse and coordinator accounts, team expertise, availability, assignment and completion |
+| Procurement | Purchase orders, partial supplier delivery, supplier search, delayed-order alternatives and weighted scoring |
+| AI assistant | Offline operational summaries, allocation and team suggestions, demand scenarios and optional local/API model commentary |
+| Persistence | Shared XML file, separate demo and normal datasets, temporary-file replacement, backups and TXT reports |
+
+## Multi-center logic
+
+The sample scenario starts with an İzmir earthquake requiring 400 tents and 600 units of water. The deterministic plan checks outstanding requirements, ready stock, available vehicles, sample travel distances and available budgets. The demo can propose six shipments from the three centers. The coordinator previews and explicitly approves the plan before stock or budget records change.
+
+A direct center-to-center shipment deducts stock at dispatch and adds it to the recipient inventory when received. A disaster shipment records delivered quantities against the corresponding incident requirement. Partial receipts leave the vehicle and remaining shipment active. Cancelling the remainder returns the unreceived quantities to the source stock; the recorded departure cost remains.
+
+## Data and architecture
+
+```mermaid
+flowchart TD
+    UI[Turkish console and role selection] --> C[AFETNET coordination service]
+    C --> A[Incident, demand and shipment plans]
+    C --> F[Budget and staffing]
+    C --> W[Existing warehouse and procurement logic]
+    W --> D[Selected center data adapter]
+    A --> X[(Shared XML file)]
+    F --> X
+    D --> X
+    C --> AI[Optional local or API model]
+    W --> S[Optional Brave supplier search]
+```
+
+Each regional center has a separate nested inventory record in the common XML file. This supports consistent cross-center updates inside a single application instance. A file lock prevents simultaneous editing by another process. Physical network synchronization, live maps and a remote relational database are outside this classroom implementation.
+
+Data is stored under `%LOCALAPPDATA%\AfetNet` by default. The `AFETNET_VERI_KLASORU` environment variable can override the location. Demo and normal records are kept in separate files.
 
 ## AI-assisted operations
 
-The assistant supports several operating modes.
+- **Rule-based planning** works without model or internet access. It recommends shipments from current needs and stock availability.
+- **Local Ollama** supports installed model selection.
+- **Compatible API** supports OpenAI or other Chat Completions endpoints using a user-provided key.
+- **Supplier research** uses optional Brave Search, compares visible offers within the same VAT group and scores suppliers using 40 points for price, 30 for delivery speed and 30 for delivery history.
+- **Decision approval** separates suggestions from changes to stock, budgets and shipments. Model comments are advisory and can be inaccurate.
 
-- **Offline rules** — stock alerts, reports, quick queries and operational plans based on current store data.
-- **Local model** — selectable Ollama models, including smaller models suitable for classroom demonstrations.
-- **API model** — OpenAI or a compatible Chat Completions endpoint with a user-supplied API key.
-- **Market research** — optional Brave Search integration for supplier research and source-linked price comparisons.
-- **Operations planning** — evaluate stock needs, delivery delays and alternatives, then review proposed changes before approval.
-
-Supplier recommendations use a transparent scoring model:
-
-| Criterion | Maximum score |
-| --- | ---: |
-| Comparable unit price | 40 |
-| Delivery speed | 30 |
-| Recorded delivery history | 30 |
-| **Total** | **100** |
-
-Supplier prices are compared within the same VAT group. Missing delivery history receives a neutral score. Proposed purchases and replacements require manager approval before they are recorded.
+API keys are session configuration or environment variables (`OPENAI_API_KEY`, `MAGAZA_API_KEY`, `BRAVE_SEARCH_API_KEY`). Network plans, summaries and operational reports remain usable offline.
 
 ## Getting started
 
 ### Run the Windows release
 
-1. Download the ZIP from [Releases](https://github.com/kaandevs-ops/magaza-kontrol-sistemi/releases/latest).
+1. Download the ZIP from [Releases](https://github.com/kaandevs-ops/afetnet/releases/latest).
 2. Extract the entire archive.
 3. Open `Baslat-Windows.cmd`.
-4. Select **1** to run without AI, or **2** to prepare local AI.
+4. Choose **1** to run without AI or **2** for optional local Ollama setup.
+5. Choose **Demo → Koordinasyon yöneticisi**, then **1** for the network dashboard or **9** to preview a shipment plan.
 
-The Windows executable requires .NET Framework 4.8. The offline option needs no model download. The optional launcher can prepare Ollama and a small local model on supported Windows systems when needed. First-time AI setup requires an internet connection and several gigabytes of free disk space.
-
-**Türkçe hızlı başlangıç:** ZIP dosyasını çıkart, `Baslat-Windows.cmd` dosyasını aç ve yapay zekasız kullanım için 1'i seç. Uygulamada **Demo → Analiz ve asistan** yoluyla örnek kayıtları inceleyebilir, kasiyer, depo görevlisi veya yönetici olarak giriş yapabilirsin.
+The executable targets .NET Framework 4.8 on Windows. Optional first-time Ollama setup needs internet access and free disk space.
 
 ### Build in Visual Studio
 
-- Open `MagazaKontrol.sln` in Visual Studio on Windows.
-- Ensure the .NET Framework 4.8 development/targeting pack is installed.
-- Build the solution and press **F5**.
-- All application logic is in [Program.cs](Program.cs).
+Open `AfetNet.sln` on Windows with the .NET Framework 4.8 targeting pack, build, and press F5. All C# logic is in [Program.cs](Program.cs).
 
-### Optional AI configuration
+## Course coverage
 
-Open the assistant's model settings to choose an installed Ollama model or configure a compatible API endpoint. A Brave Search API key enables online market research. API keys can also be supplied through environment variables.
-
-| Variable | Purpose |
+| Course topic | Concrete implementation |
 | --- | --- |
-| `OPENAI_API_KEY` | OpenAI credentials |
-| `MAGAZA_API_KEY` | Compatible API credentials |
-| `BRAVE_SEARCH_API_KEY` | Supplier and market research |
-| `MAGAZA_VERI_KLASORU` | Optional data directory override |
-
-Normal records are stored under `%LOCALAPPDATA%\MagazaKontrol` by default. Demo data is separate.
-
-## Architecture
-
-```mermaid
-flowchart TD
-    UI[Turkish console menus] --> R[Role-based workflows]
-    R --> M[Store business logic]
-    R --> A[Operations assistant]
-    A --> M
-    A --> E[Optional Ollama or API model]
-    A --> S[Optional market research]
-    M --> X[(XML storage and backups)]
-    M --> P[Reports and operational plans]
-```
-
-The Windows solution targets **C# 7.3 / .NET Framework 4.8**. Application logic is maintained in one source file with classes for store entities, business rules, persistence, menus and assistant integration.
+| Data types, constants, operators, conversions | Shipment quantities, decimal budgets, fuel estimates and menu parsing |
+| Conditionals, switch, loops | Role-based navigation, planning, allocation and numeric input |
+| Methods, return values and overloading | Center stock operations, inventory adjustments and report constructors |
+| Classes, objects, fields and constructors | Incident, center, vehicle, supply, team and shipment records |
+| Encapsulation and access modifiers | Stock and incident severity validation, protected base fields |
+| Static, readonly and const | Sample route matrix, fixed fuel price, report sequence and separator |
+| Inheritance and polymorphism | Abstract `StokHareketi`, concrete incoming and outgoing stock movements, virtual summary and overrides |
+| Abstraction and interfaces | `IVeriDeposu`, `IEkranaYaz`, `IDosyayaAktar` |
+| Method hiding and constructor chaining | `AfetAgRaporu`, base report constructor and overloaded report constructors |
+| Arrays, generic collections, foreach | Route matrix, lists of centers and incidents, dictionary allocation balances, `RaporTablosu<T>` |
+| Exception handling and file I/O | Custom business exception, conversion errors, XML storage, TXT reports, backups and atomic file replacement |
 
 ## Validation and scope
 
-The demo captures cover functional console workflows using sample data. A local Ollama model was exercised for shift planning. Supplier scoring uses a controlled sample-offer fixture so its calculations can be reproduced independently of search results.
+The .NET Framework 4.8 Windows executable was built using reference assemblies. Its managed code was exercised on a local .NET host with isolated sample files. Checks covered multi-center allocation and direct transfers, partial receipt, cancellation, stock conservation, role restrictions, budget validation, quarantine, normal-mode login, simulations, report export and persistence. A real local Ollama response was also captured; supplier scoring was exercised with controlled sample offers.
 
-This project is an educational store management application. Live supplier research depends on external credentials and available search results. The documentation captures were produced on a local .NET host; the Windows launcher and installation have yet to be verified on a physical Windows computer.
+Native execution of the Windows launcher on a physical Windows computer remains pending. The simulation is educational and does not make validated real-world disaster-response decisions.
 
 ## Development history
 
-The repository includes preserved project source snapshots from December 14, December 15 and December 21, 2026. They were imported during GitHub publication on December 21. Git commit timestamps reflect the actual import and documentation work.
+AFETNET evolves the previously published Mağaza Kontrol Sistemi. Earlier preserved source snapshots remain in the Git history, and the current application reuses its inventory, procurement, persistence and assistant components for the new coordination domain.
 
 ## License
 
-Copyright © 2026 kaandevs-ops. All rights reserved. See the [LICENSE](LICENSE)
-for the educational project notice. Third-party software and models retain
-their original license terms.
+Copyright © 2026 kaandevs-ops. All rights reserved. See [LICENSE](LICENSE).
+Third-party software and models retain their own license terms.
