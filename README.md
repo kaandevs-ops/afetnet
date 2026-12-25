@@ -11,7 +11,26 @@
 ![Data](https://img.shields.io/badge/Storage-XML-414650?style=flat-square)
 ![Project](https://img.shields.io/badge/University-Final%20Project-414650?style=flat-square)
 
-[Download for Windows](https://github.com/kaandevs-ops/afetnet/releases/latest) · [Demo gallery](#demo-gallery) · [Features](#features) · [Architecture](#architecture) · [Course coverage](#course-coverage)
+[Windows paketini indir](https://github.com/kaandevs-ops/afetnet/raw/refs/heads/main/downloads/AFETNET-Windows.zip) · [Demo gallery](#demo-gallery) · [Features](#features) · [Architecture](#architecture) · [Course coverage](#course-coverage)
+
+## Hızlı başlangıç · Deprem tatbikatı
+
+ZIP’i çıkarın, **AfetNet.exe** dosyasını açın ve **4** yazıp Enter’a basın. Oturum açmadan, model kurmadan ve internete bağlanmadan tüm operasyonu izleyebilirsiniz. Windows ve .NET Framework 4.8 gerekir.
+
+| Ana menü | Senaryo |
+| --- | --- |
+| **4 · İzmir** | Üç merkezden 400 çadır ve 600 birim içme suyu için araç seçimi, yükleme, teslim grafikleri ve sonuç raporu. |
+| **5 · USGS** | Katalogdan gelen deprem konumunda geçici bir teslim noktası oluşturulur. Ankara, İstanbul ve İzmir yakınlık sırasına göre plana girer. Bağlantı kurulamazsa İzmir örneği çalışır. |
+
+```text
+İzmir tatbikatı   ·   17.00   ·   İstanbul araçları ulaştı
+Çadır       [###############---------]  %62,5    250/400
+İçme suyu   [################--------]  %66,7    400/600
+```
+
+Her tatbikat kendi belleğinde çalışır. Normal ve demo kayıtları korunur. Sonuçlar `%LOCALAPPDATA%\AfetNet\Raporlar` altında TXT olarak saklanır.
+
+**Veri sınırı** — [USGS kataloğuna](https://earthquake.usgs.gov/fdsnws/event/1/) yalnızca 5 seçildiğinde istek gönderilir. Son 30 günde 36–42° K, 26–45° D aralığındaki en yeni deprem sorgulanır. Bu dikdörtgen komşu ülkeleri ve denizi de kapsar. Gerçek veriler olay kimliği, tarih, büyüklük ve konumdur. Yardım ihtiyacı, geçici merkez, araçlar ve maliyetler eğitim amaçlıdır. Haversine hesabı kuş uçuşu uzaklık verir. Uygulama acil durum yönlendirmesi yapmaz.
 
 ![AFETNET dashboard showing three centers, supply stocks, budgets and an incident](assets/screenshots/coordination-dashboard.png)
 
@@ -137,15 +156,9 @@ API keys are session configuration or environment variables (`OPENAI_API_KEY`, `
 
 ## Getting started
 
-### Run the Windows release
+### Run on Windows
 
-1. Download the ZIP from [Releases](https://github.com/kaandevs-ops/afetnet/releases/latest).
-2. Extract the entire archive.
-3. Open `Baslat-Windows.cmd`.
-4. Choose **1** to run without AI or **2** for optional local Ollama setup.
-5. Choose **Demo → Koordinasyon yöneticisi**, then **1** for the network dashboard or **9** to preview a shipment plan.
-
-The executable targets .NET Framework 4.8 on Windows. Optional first-time Ollama setup needs internet access and free disk space. Select **3 – Görünüm** from the startup menu to choose a color or plain display. The environment variable `AFETNET_TEMA=sade` starts in plain mode.
+Extract the [Windows ZIP](downloads/AFETNET-Windows.zip) and open **AfetNet.exe** with .NET Framework 4.8. Use **4** for an offline exercise, **5** for the latest regional USGS event or **2** for interactive demo roles. **Baslat-Windows.cmd** also offers optional Ollama setup. No model is needed for either exercise.
 
 ### Build in Visual Studio
 
@@ -169,13 +182,7 @@ Open `AfetNet.sln` on Windows with the .NET Framework 4.8 targeting pack, build,
 
 ## Validation and scope
 
-The .NET Framework 4.8 Windows executable was built using reference assemblies. Its managed code was exercised on a local .NET host with isolated sample files. The final check included **105** explicit assertions across console workflows (65), service and procurement rules (35), and compatible HTTP API behavior (5), plus the previous regression and text-audit suites. A real local Ollama response was exercised. Supplier scoring and the research callback were tested with controlled offers, and the Windows launcher’s Ollama asset names and SHA-256 hashes were matched against its official release. A live Brave Search request and a paid cloud provider were not exercised.
-
-Native execution of the Windows launcher on a physical Windows computer remains pending. The simulation uses sample operational data and is intended for educational assessment.
-
-## Development history
-
-AFETNET evolved from the earlier inventory-management project. The Git history preserves that development and the transition to multi-center disaster logistics.
+The current build targets .NET Framework 4.8 and C# 7.3. The managed executable was tested on a .NET host with offline dispatch, a USGS catalog response and a disconnected fallback. Native Windows execution is still pending. Earlier gallery captures illustrate the interactive demo and may differ from the current menus.
 
 ## License
 
