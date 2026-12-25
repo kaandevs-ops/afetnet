@@ -171,12 +171,15 @@ namespace AfetNet
                     klasor = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AfetNet");
                 if (args.Length == 0)
                 {
+                    using (var takip = new DepremTakibi(klasor))
                     while (true)
                     {
                         AfetTema.Logo();
                         AfetTema.Secenek("[1] Giriş  [2] Demo  [3] Görünüm  [0] Çıkış");
                         AfetTema.Secenek("[4] Otomatik İzmir tatbikatı  [5] USGS verisiyle tatbikat");
+                        AfetTema.Secenek("[6] Arka planda deprem takibi | " + takip.Ozet);
                         string secim = AfetMenu.Oku("Seçim");
+                        if (secim == "6") { takip.Menu(); continue; }
                         if (secim == "0") return 0;
                         if (secim == "3") { AfetTema.GorunumuSec(); continue; }
                         if (secim == "4" || secim == "5")
@@ -3547,17 +3550,151 @@ namespace AfetNet
         public void Kaydet(AfetVerisi veri) { kayit = veri; }
     }
 
+    // Yalnızca uygulama açıkken çalışır. Arka plan görevi konsola yazmaz.
+    internal sealed class DepremTakibi : IDisposable
+    {
+        private readonly string dizin;
+        private readonly HashSet<string> gorulen = new HashSet<string>();
+        private CancellationTokenSource iptal;
+        private Task gorev;
+        private volatile string durum = "Henüz sorgulanmadı.";
+        private volatile string sonRapor;
+        private bool ilk = true;
+
+        public DepremTakibi(string klasor)
+        {
+            dizin = Path.Combine(klasor, "Raporlar", "USGS");
+        }
+
+        public string Ozet { get { return gorev == null ? "Kapalı" : "Açık | " + durum; } }
+
+        public void Menu()
+        {
+            while (true)
+            {
+                AfetTema.Baslik("USGS | DEPREM TAKİBİ");
+                Console.WriteLine("Türkiye ve çevresi | son 20 kayıt | 5 dakikada bir");
+                Console.WriteLine("İlk kontrolde son deprem, ardından yeni kayıtlar için tatbikat oluşturulur.");
+                Console.WriteLine("Yalnızca bu oturumda çalışır. Resmî uyarı veya gerçek sevkiyat üretmez.");
+                Console.WriteLine("Takip: " + Ozet);
+                string yol = sonRapor;
+                if (yol != null) Console.WriteLine("Son rapor: " + Path.GetFileName(yol));
+                AfetTema.Secenek((gorev == null ? "[1] Takibi başlat" : "[1] Takibi durdur") +
+                    "  [2] Durumu göster  [3] Son rapor  [0] Geri");
+                string secim = AfetMenu.Oku("Seçim");
+                if (secim == "0") return;
+                if (secim == "1")
+                {
+                    if (gorev != null) { Dispose(); continue; }
+                    iptal = new CancellationTokenSource();
+                    durum = "USGS sorgulanıyor...";
+                    gorev = TakipEt(iptal.Token);
+                }
+                else if (secim == "3")
+                {
+                    yol = sonRapor;
+                    if (yol == null) { Console.WriteLine("Henüz rapor yok."); continue; }
+                    try { Console.WriteLine(File.ReadAllText(yol)); }
+                    catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                    { AfetTema.Hata("Rapor okunamadı."); }
+                }
+            }
+        }
+
+        private async Task TakipEt(CancellationToken token)
+        {
+            while (!token.IsCancellationRequested)
+            {
+                try
+                {
+                    var liste = await DepremSahasi.Katalog(token).ConfigureAwait(false);
+                    token.ThrowIfCancellationRequested();
+                    durum = DateTime.Now.ToString("HH:mm:ss") + " | " + Isle(liste, token);
+                }
+                catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
+                catch (Exception e) when (e is HttpRequestException || e is WebException ||
+                    e is OperationCanceledException || e is TypeInitializationException)
+                { durum = "USGS bağlantısı yok. 5 dakika sonra tekrar denenecek."; }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                { durum = "Rapor yazılamadı. Klasör izinlerini kontrol edin."; }
+                catch (IsKuraliException e) { durum = e.Message; }
+
+                try { await Task.Delay(TimeSpan.FromMinutes(5), token).ConfigureAwait(false); }
+                catch (OperationCanceledException) { return; }
+            }
+        }
+
+        internal string Isle(List<DepremSahasi> liste, CancellationToken token)
+        {
+            if (liste.Count == 0) return "Geçerli kayıt yok. Tatbikat oluşturulmadı.";
+            Directory.CreateDirectory(dizin);
+            int sayi = 0;
+            // İlk açılışta eski depremleri yeni olay gibi göstermeyelim.
+            if (ilk) foreach (var eski in liste.Skip(1)) gorulen.Add(eski.Kimlik);
+            foreach (var saha in liste.AsEnumerable().Reverse())
+            {
+                token.ThrowIfCancellationRequested();
+                if (gorulen.Contains(saha.Kimlik)) continue;
+                string yol = Path.Combine(dizin, "USGS-" + saha.Kimlik + ".txt");
+                if (!File.Exists(yol))
+                {
+                    string gecici = yol + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                    try
+                    {
+                        File.WriteAllText(gecici, Tatbikat.Yurut(saha, false), Encoding.UTF8);
+                        File.Move(gecici, yol);
+                        sayi++;
+                    }
+                    finally { if (File.Exists(gecici)) File.Delete(gecici); }
+                }
+                sonRapor = yol;
+                gorulen.Add(saha.Kimlik);
+            }
+            ilk = false;
+            return sayi == 0 ? "Yeni kayıt yok." : sayi + " tatbikat raporu oluşturuldu.";
+        }
+
+        public void Dispose()
+        {
+            if (gorev == null) return;
+            iptal.Cancel();
+            gorev.GetAwaiter().GetResult();
+            iptal.Dispose();
+            gorev = null;
+        }
+    }
+
     internal sealed class DepremSahasi
     {
+        public string Kimlik { get; private set; }
         public string Kaynak { get; private set; }
         public string Yer { get; private set; }
         public readonly Dictionary<string, int> Uzaklik = new Dictionary<string, int>();
-        private const string Adres = "https://earthquake.usgs.gov/fdsnws/event/1/query?format=text&eventtype=earthquake&minlatitude=36&maxlatitude=42&minlongitude=26&maxlongitude=45&orderby=time&limit=1";
+        private const string Adres = "https://earthquake.usgs.gov/fdsnws/event/1/query?format=text&eventtype=earthquake&minlatitude=36&maxlatitude=42&minlongitude=26&maxlongitude=45&orderby=time&limit=";
 
         public static DepremSahasi SonKayit()
         {
             using (var istemci = new HttpClient(new HttpClientHandler { UseCookies = false }) { Timeout = TimeSpan.FromSeconds(6), MaxResponseContentBufferSize = 65536 })
-                return Cozumle(istemci.GetStringAsync(Adres).GetAwaiter().GetResult());
+                return Cozumle(istemci.GetStringAsync(Adres + "1").GetAwaiter().GetResult());
+        }
+
+        public static async Task<List<DepremSahasi>> Katalog(CancellationToken token)
+        {
+            using (var istemci = new HttpClient(new HttpClientHandler { UseCookies = false })
+                { Timeout = TimeSpan.FromSeconds(8), MaxResponseContentBufferSize = 65536 })
+            using (var cevap = await istemci.GetAsync(Adres + "20", token).ConfigureAwait(false))
+            {
+                cevap.EnsureSuccessStatusCode();
+                string metin = await cevap.Content.ReadAsStringAsync().ConfigureAwait(false);
+                return Liste(metin);
+            }
+        }
+
+        internal static List<DepremSahasi> Liste(string metin)
+        {
+            string[] satirlar = metin.Trim().Split('\n');
+            return satirlar.Skip(1).Take(20).Select(x => Cozumle(satirlar[0] + "\n" + x))
+                .Where(x => x != null).GroupBy(x => x.Kimlik).Select(g => g.First()).ToList();
         }
 
         public static DepremSahasi Cozumle(string metin)
@@ -3577,7 +3714,7 @@ namespace AfetNet
                 !(enlem >= 36 && enlem <= 42 && boylam >= 26 && boylam <= 45 && buyukluk >= -2 && buyukluk <= 10) ||
                 zaman < DateTime.UtcNow.AddDays(-31) || zaman > DateTime.UtcNow.AddMinutes(5)) return null;
 
-            var saha = new DepremSahasi();
+            var saha = new DepremSahasi { Kimlik = alan[0] };
             saha.Yer = new string(alan[12].Where(c => !char.IsControl(c)).Take(80).ToArray());
             saha.Kaynak = string.Format("USGS | {0} | {1:dd.MM.yyyy HH:mm} UTC | M {2:0.0#}\n{3} | {4:0.0000} N, {5:0.0000} E",
                 alan[0], zaman, buyukluk, saha.Yer, enlem, boylam);
@@ -3641,67 +3778,12 @@ namespace AfetNet
 
         internal static void Calistir(DepremSahasi saha, string klasor)
         {
-            // Bu depo aynı nesneyi döndürür. Saat ve teslimatlar yalnızca bu oturumda değişir.
-            var sistem = new AfetSistemi(new TatbikatDeposu(), true, saha);
-            var veri = sistem.Oku();
-            var afet = veri.Afetler.Single();
-            DateTime baslangic = veri.DemoZamani;
-            var yonetici = new Kullanici("Tatbikat", Rol.Yonetici);
-            string kaynak = saha == null ? "Çevrimdışı İzmir deprem senaryosu" : saha.Kaynak;
-            const string uyari = "Eğitim simülasyonu | İhtiyaçlar, saha merkezi ve sevkiyatlar kurgusaldır.";
-            Adim(1, "DEPREM VE SAHA MERKEZİ");
-            Console.WriteLine(kaynak);
-            Console.WriteLine(uyari);
-            if (saha != null)
-            {
-                Console.WriteLine("SAHA | Geçici teslim noktası. Mesafeler kuş uçuşudur.");
-                Console.WriteLine("En yakın merkez: " + saha.Uzaklik.OrderBy(x => x.Value).First().Key);
-            }
-            else Console.WriteLine("IZM → IZM, İzmir deposundan yerel sahaya teslimatı gösterir.");
-            Adim(2, "ÖRNEK İHTİYAÇLAR");
-            Grafik(afet);
-            Adim(3, "ÜÇ MERKEZİN STOKLARI | YAKINDAN UZAĞA");
-            foreach (var m in veri.Merkezler.OrderBy(x => sistem.Mesafe(x.Kod, afet.Merkez)))
-                Console.WriteLine("  {0}  {1,4} km | {2}", m.Kod, sistem.Mesafe(m.Kod, afet.Merkez),
-                    string.Join(" | ", m.DepoVerisi.Urunler.Where(u => afet.Ihtiyaclar.Any(i => i.Malzeme == u.Kod))
-                        .Select(u => u.Ad + " " + (u.Stok.Depo + u.Stok.Raf))));
-            var plan = sistem.Planla();
-            Adim(4, "ARAÇ SEÇİMİ");
-            Console.WriteLine("Önce yakın merkez, ardından kapasitesi büyük boş araç seçilir.");
-            foreach (var p in plan)
-            {
-                var arac = AfetSistemi.Merkez(veri, p.Kaynak).Araclar.Single(a => a.Kod == p.Arac);
-                Console.WriteLine("  {0} | yük {1,3}/{2} | {3}", p.Arac, p.Adet, arac.Kapasite, p.Malzeme);
-            }
-            Adim(5, "SEVKİYAT PLANI");
-            foreach (var p in plan) Console.WriteLine("  " + p);
-            if (plan.Count > 0) sistem.SevkEt(yonetici, plan);
-            Adim(6, "ARAÇLAR YOLDA | SİMÜLASYON SAATİ");
-            Console.WriteLine("  {0:HH:mm} hareket | {1} araç", veri.DemoZamani, plan.Count);
-            Adim(7, "TESLİMATLAR | SAHAYA ULAŞAN MİKTAR");
-            foreach (var grup in veri.Sevkiyatlar.GroupBy(s => s.TahminiTeslim).OrderBy(g => g.Key))
-            {
-                veri.DemoZamani = grup.Key;
-                foreach (var sevk in grup) sistem.Teslim(yonetici, sevk.No, sevk.Kalan, false);
-                Console.WriteLine("  {0:dd.MM HH:mm} | {1}", grup.Key, string.Join(", ", grup.Select(s => s.Arac)));
-                Grafik(afet);
-                if (grup.Key != veri.Sevkiyatlar.Max(s => s.TahminiTeslim)) Bekle();
-            }
-            Adim(8, "OPERASYON SONUCU");
-            var sure = veri.DemoZamani - baslangic;
-            string sonuc = string.Format("{0} | {1}/{2} ihtiyaç kalemi tamamlandı\n" +
-                "{3} sevkiyat | süre {4} sa {5} dk | taşıma gideri {6:N2} TL\n",
-                afet.Bolge, afet.Ihtiyaclar.Count(i => i.Teslim == i.Adet), afet.Ihtiyaclar.Count,
-                veri.Sevkiyatlar.Count, (int)sure.TotalHours, sure.Minutes, veri.Sevkiyatlar.Sum(s => s.Maliyet));
-            AfetTema.Yaz(sonuc, ConsoleColor.Green);
+            string rapor = Yurut(saha, true);
             try
             {
                 string dizin = Path.Combine(klasor, "Raporlar");
                 Directory.CreateDirectory(dizin);
                 string yol = Path.Combine(dizin, "Tatbikat-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + ".txt");
-                string rapor = uyari + "\n" + kaynak + "\n" + sonuc +
-                    string.Join("\n", afet.Ihtiyaclar.Select(i => sistem.IhtiyacOzeti(veri, i))) +
-                    "\n\nSEVKİYAT PLANI\n" + string.Join("\n", plan);
                 File.WriteAllText(yol, rapor, Encoding.UTF8);
                 Console.WriteLine("Rapor: " + yol);
             }
@@ -3710,6 +3792,80 @@ namespace AfetNet
                 AfetTema.Hata("Rapor dosyası yazılamadı. Sonuçlar ekranda gösterildi.");
             }
             Bekle();
+        }
+
+        internal static string Yurut(DepremSahasi saha, bool goster)
+        {
+            // Bu depo aynı nesneyi döndürür. Saat ve teslimatlar yalnızca bu oturumda değişir.
+            var sistem = new AfetSistemi(new TatbikatDeposu(), true, saha);
+            var veri = sistem.Oku();
+            var afet = veri.Afetler.Single();
+            DateTime baslangic = veri.DemoZamani;
+            var yonetici = new Kullanici("Tatbikat", Rol.Yonetici);
+            string kaynak = saha == null ? "Çevrimdışı İzmir deprem senaryosu" : saha.Kaynak;
+            const string uyari = "Eğitim simülasyonu | İhtiyaçlar, saha merkezi ve sevkiyatlar kurgusaldır.";
+            if (goster)
+            {
+                Adim(1, "DEPREM VE SAHA MERKEZİ");
+                Console.WriteLine(kaynak);
+                Console.WriteLine(uyari);
+                if (saha != null)
+                {
+                    Console.WriteLine("SAHA | Geçici teslim noktası. Mesafeler kuş uçuşudur.");
+                    Console.WriteLine("En yakın merkez: " + saha.Uzaklik.OrderBy(x => x.Value).First().Key);
+                }
+                else Console.WriteLine("IZM → IZM, İzmir deposundan yerel sahaya teslimatı gösterir.");
+                Adim(2, "ÖRNEK İHTİYAÇLAR");
+                Grafik(afet);
+                Adim(3, "ÜÇ MERKEZİN STOKLARI | YAKINDAN UZAĞA");
+                foreach (var m in veri.Merkezler.OrderBy(x => sistem.Mesafe(x.Kod, afet.Merkez)))
+                    Console.WriteLine("  {0}  {1,4} km | {2}", m.Kod, sistem.Mesafe(m.Kod, afet.Merkez),
+                        string.Join(" | ", m.DepoVerisi.Urunler.Where(u => afet.Ihtiyaclar.Any(i => i.Malzeme == u.Kod))
+                            .Select(u => u.Ad + " " + (u.Stok.Depo + u.Stok.Raf))));
+            }
+            var plan = sistem.Planla();
+            if (goster)
+            {
+                Adim(4, "ARAÇ SEÇİMİ");
+                Console.WriteLine("Önce yakın merkez, ardından kapasitesi büyük boş araç seçilir.");
+                foreach (var p in plan)
+                {
+                    var arac = AfetSistemi.Merkez(veri, p.Kaynak).Araclar.Single(a => a.Kod == p.Arac);
+                    Console.WriteLine("  {0} | yük {1,3}/{2} | {3}", p.Arac, p.Adet, arac.Kapasite, p.Malzeme);
+                }
+                Adim(5, "SEVKİYAT PLANI");
+                foreach (var p in plan) Console.WriteLine("  " + p);
+            }
+            if (plan.Count > 0) sistem.SevkEt(yonetici, plan);
+            if (goster)
+            {
+                Adim(6, "ARAÇLAR YOLDA | SİMÜLASYON SAATİ");
+                Console.WriteLine("  {0:HH:mm} hareket | {1} araç", veri.DemoZamani, plan.Count);
+                Adim(7, "TESLİMATLAR | SAHAYA ULAŞAN MİKTAR");
+            }
+            foreach (var grup in veri.Sevkiyatlar.GroupBy(s => s.TahminiTeslim).OrderBy(g => g.Key))
+            {
+                veri.DemoZamani = grup.Key;
+                foreach (var sevk in grup) sistem.Teslim(yonetici, sevk.No, sevk.Kalan, false);
+                if (goster)
+                {
+                    Console.WriteLine("  {0:dd.MM HH:mm} | {1}", grup.Key, string.Join(", ", grup.Select(s => s.Arac)));
+                    Grafik(afet);
+                    if (grup.Key != veri.Sevkiyatlar.Max(s => s.TahminiTeslim)) Bekle();
+                }
+            }
+            if (goster) Adim(8, "OPERASYON SONUCU");
+            var sure = veri.DemoZamani - baslangic;
+            string sonuc = string.Format("{0} | {1}/{2} ihtiyaç kalemi tamamlandı\n" +
+                "{3} sevkiyat | süre {4} sa {5} dk | taşıma gideri {6:N2} TL\n",
+                afet.Bolge, afet.Ihtiyaclar.Count(i => i.Teslim == i.Adet), afet.Ihtiyaclar.Count,
+                veri.Sevkiyatlar.Count, (int)sure.TotalHours, sure.Minutes, veri.Sevkiyatlar.Sum(s => s.Maliyet));
+            if (goster) AfetTema.Yaz(sonuc, ConsoleColor.Green);
+            string baglanti = saha == null ? "" : "En yakın merkez: " + saha.Uzaklik.OrderBy(x => x.Value).First().Key +
+                " | Kuş uçuşu mesafeler\n";
+            return uyari + "\n" + kaynak + "\n" + baglanti + sonuc +
+                string.Join("\n", afet.Ihtiyaclar.Select(i => sistem.IhtiyacOzeti(veri, i))) +
+                "\n\nSEVKİYAT PLANI\n" + string.Join("\n", plan);
         }
     }
 

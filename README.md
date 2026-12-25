@@ -11,7 +11,7 @@
 ![Data](https://img.shields.io/badge/Storage-XML-414650?style=flat-square)
 ![Project](https://img.shields.io/badge/University-Final%20Project-414650?style=flat-square)
 
-[Windows paketini indir](https://github.com/kaandevs-ops/afetnet/raw/refs/heads/main/downloads/AFETNET-Windows.zip) · [Demo gallery](#demo-gallery) · [Features](#features) · [Architecture](#architecture) · [Course coverage](#course-coverage)
+[Windows paketini indir](https://github.com/kaandevs-ops/afetnet/raw/refs/heads/main/downloads/AFETNET-Windows.zip) · [Deprem tatbikatı videosu](assets/videos/deprem-tatbikati.mp4) · [Demo gallery](#demo-gallery) · [Features](#features) · [Architecture](#architecture) · [Course coverage](#course-coverage)
 
 ## Hızlı başlangıç · Deprem tatbikatı
 
@@ -21,16 +21,42 @@ ZIP’i çıkarın, **AfetNet.exe** dosyasını açın ve **4** yazıp Enter’a
 | --- | --- |
 | **4 · İzmir** | Üç merkezden 400 çadır ve 600 birim içme suyu için araç seçimi, yükleme, teslim grafikleri ve sonuç raporu. |
 | **5 · USGS** | Katalogdan gelen deprem konumunda geçici bir teslim noktası oluşturulur. Ankara, İstanbul ve İzmir yakınlık sırasına göre plana girer. Bağlantı kurulamazsa İzmir örneği çalışır. |
+| **6 · Arka plan takibi** | **1** ile başlatın. İlk kontrol en güncel kayıt için bir tatbikat raporu hazırlar. **0** ile menüye dönün. Takip diğer işlemler sırasında sürer. |
 
-```text
-İzmir tatbikatı   ·   17.00   ·   İstanbul araçları ulaştı
-Çadır       [###############---------]  %62,5    250/400
-İçme suyu   [################--------]  %66,7    400/600
-```
+### Uygulamayı izleyin
+
+[Deprem tatbikatı ve USGS takibi · 50 sn](assets/videos/deprem-tatbikati.mp4) · [Gönüllüler, stok tarihleri ve saha notu · 15 sn](assets/videos/saha-yonetimi.mp4)
+
+| İzmir tatbikatı | USGS konumu ve merkez sıralaması |
+| --- | --- |
+| ![Teslimat grafikleri](assets/screenshots/drill-progress.png) | ![Geçici saha ve üç merkez](assets/screenshots/usgs-location.png) |
+| **Takip menüsü** | **Otomatik oluşturulan rapor** |
+| ![Deprem takibi](assets/screenshots/monitor.png) | ![Örnek rapor](assets/screenshots/monitor-report.png) |
+
+Görseller ve sessiz videolar derlenen uygulamanın gerçek konsol çıktılarından düzenlenmiştir. Görüntülerdeki USGS olayı kayıt anına aittir.
+
+### Arka planda takip nasıl çalışır?
+
+- **6 → 1** takibi başlatır veya durdurur. Takip başlangıçta kapalıdır ve program kapanınca durur.
+- **6 → 2** kontrol durumunu gösterir. **6 → 3** son raporu açar. İlk istek birkaç saniye sürebilir.
+- Uygulama beş dakikada bir bölgedeki en son 20 kaydı karşılaştırır. İlk kontrolde yalnızca en güncel olay işlenir. Sonraki kontrollerde yeni olay kimlikleri için ayrı birer tatbikat çalışır.
+- Raporlar `%LOCALAPPDATA%\AfetNet\Raporlar\USGS` klasörüne olay kimliğiyle kaydedilir. Var olan dosyaların üzerine yazılmaz. Bağlantı kesilirse takip örnek bir olay üretmeden yeniden dener.
+- Takip bir erken uyarı sistemi değildir. İki sorgu arasında 20’den fazla kayıt yayımlanırsa bazı olaylar atlanabilir. Gerçek sevkiyat başlatılmaz.
+
+<details>
+<summary>Gönüllüler, stok ve saha değerlendirmesi</summary>
+
+| Gönüllü görevi | Son kullanma tarihi |
+| --- | --- |
+| ![Gönüllü ataması](assets/screenshots/volunteer.png) | ![Son kullanma kontrolü](assets/screenshots/expiry.png) |
+| **Afet değerlendirmesi** | **Başlangıç ekranı** |
+| ![Saha notu](assets/screenshots/assessment.png) | ![Ana menü](assets/screenshots/start.png) |
+
+</details>
 
 Her tatbikat kendi belleğinde çalışır. Normal ve demo kayıtları korunur. Sonuçlar `%LOCALAPPDATA%\AfetNet\Raporlar` altında TXT olarak saklanır.
 
-**Veri sınırı** — [USGS kataloğuna](https://earthquake.usgs.gov/fdsnws/event/1/) yalnızca 5 seçildiğinde istek gönderilir. Son 30 günde 36–42° K, 26–45° D aralığındaki en yeni deprem sorgulanır. Bu dikdörtgen komşu ülkeleri ve denizi de kapsar. Gerçek veriler olay kimliği, tarih, büyüklük ve konumdur. Yardım ihtiyacı, geçici merkez, araçlar ve maliyetler eğitim amaçlıdır. Haversine hesabı kuş uçuşu uzaklık verir. Uygulama acil durum yönlendirmesi yapmaz.
+**Veri sınırı** — [USGS kataloğuna](https://earthquake.usgs.gov/fdsnws/event/1/) 5 seçildiğinde veya 6 üzerinden takip başlatıldığında istek gönderilir. Son 30 günde 36–42° K, 26–45° D aralığındaki deprem kayıtları sorgulanır. Bu dikdörtgen komşu ülkeleri ve denizi de kapsar. Gerçek veriler olay kimliği, tarih, büyüklük ve konumdur. Yardım ihtiyacı, geçici merkez, araçlar ve maliyetler eğitim amaçlıdır. Haversine hesabı kuş uçuşu uzaklık verir. Uygulama acil durum yönlendirmesi yapmaz.
 
 ![AFETNET dashboard showing three centers, supply stocks, budgets and an incident](assets/screenshots/coordination-dashboard.png)
 
@@ -158,7 +184,7 @@ API keys are session configuration or environment variables (`OPENAI_API_KEY`, `
 
 ### Run on Windows
 
-Extract the [Windows ZIP](downloads/AFETNET-Windows.zip) and open **AfetNet.exe** with .NET Framework 4.8. Use **4** for an offline exercise, **5** for the latest regional USGS event or **2** for interactive demo roles. **Baslat-Windows.cmd** also offers optional Ollama setup. No model is needed for either exercise.
+Extract the [Windows ZIP](downloads/AFETNET-Windows.zip) and open **AfetNet.exe** with .NET Framework 4.8. Use **4** for an offline exercise, **5** for the latest regional USGS event, **6 → 1** to monitor the catalog in the background, or **2** for interactive demo roles. **Baslat-Windows.cmd** also offers optional Ollama setup. No model is needed for either exercise.
 
 ### Build in Visual Studio
 
@@ -182,7 +208,7 @@ Open `AfetNet.sln` on Windows with the .NET Framework 4.8 targeting pack, build,
 
 ## Validation and scope
 
-The current build targets .NET Framework 4.8 and C# 7.3. The managed executable was tested on a .NET host with offline dispatch, a USGS catalog response and a disconnected fallback. Native Windows execution is still pending. Earlier gallery captures illustrate the interactive demo and may differ from the current menus.
+The current build targets .NET Framework 4.8 and C# 7.3. The managed executable was tested on a .NET host with offline dispatch, live USGS data, background polling, duplicate suppression and a disconnected fallback. Native Windows execution is still pending. Earlier gallery captures illustrate the interactive demo and may differ from the current menus.
 
 ## License
 
