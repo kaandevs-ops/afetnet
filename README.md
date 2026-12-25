@@ -87,6 +87,18 @@ In the coordinator menu, choose **7**, then **3**. Enter the requirement number 
 
 For example, if 30 of 400 tents have arrived and 370 are on the road, delivery progress is 7.5%. Raising the total to 450 opens a gap of 50 tents. Overdue loads remain in transit until received or cancelled.
 
+### Volunteer and field operations
+
+| Menu | Demo steps |
+| --- | --- |
+| **11 → 5 / 6** | Register a volunteer with a center and specialty, then set availability. Use **11 → 2 / 3** for assignment and completion. Volunteers on leave are excluded from suggestions and assignments. Finish active duties before placing someone on leave. |
+| **17** | Warehouse staff and coordinators can record the earliest expiry date for a material at a center in **dd.MM.yyyy** format. The list flags the last seven days, the expiry day and expired stock. |
+| **18** | Choose an incident to see fulfilled requirements, outstanding deliveries, volunteers, open tasks and transport costs. A coordinator can replace the latest field note (up to 100 characters). **12 → 1** exports the assessment in the TXT report. |
+
+The classroom model tracks one optional date per center and material, without lot tracking. Undated stock remains eligible. Mixed stock keeps the earliest known date until depleted. The recorded day is inclusive. Dispatch checks expected arrival, and receipt checks the actual date. Cancel an expired shipment to move the remaining load to source quarantine. Use **16** for expired stock already in storage.
+
+To try this in demo mode, set a date for **IZM / CAD** using the date shown in menu **17**, confirm the dispatch plan in **9**, then advance the demo clock 24 hours in **14 → 1**. Menu **17** shows the expired shipment. Use **15** to cancel its remainder.
+
 ## Multi-center logic
 
 The sample scenario starts with an İzmir earthquake requiring 400 tents and 600 units of water. The deterministic plan checks outstanding requirements, ready stock, available vehicles, sample travel distances and available budgets. The demo can propose six shipments from the three centers. The coordinator previews and explicitly approves the plan before stock or budget records change.
