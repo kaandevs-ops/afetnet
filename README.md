@@ -81,6 +81,12 @@ The screenshots reproduce real Turkish console output obtained by executing the 
 | AI assistant | Offline operational summaries, allocation and team suggestions, demand scenarios and optional local/API model commentary |
 | Persistence | Shared XML file, separate demo and normal datasets, temporary-file replacement, backups and TXT reports |
 
+### Update a field requirement
+
+In the coordinator menu, choose **7**, then **3**. Enter the requirement number shown in menu **3**, the revised total quantity and a reason. Confirm with **ONAY**. The total must cover all units already delivered or in transit. Menu **12** includes the previous and revised quantities, time, coordinator and reason in the report.
+
+For example, if 30 of 400 tents have arrived and 370 are on the road, delivery progress is 7.5%. Raising the total to 450 opens a gap of 50 tents. Overdue loads remain in transit until received or cancelled.
+
 ## Multi-center logic
 
 The sample scenario starts with an İzmir earthquake requiring 400 tents and 600 units of water. The deterministic plan checks outstanding requirements, ready stock, available vehicles, sample travel distances and available budgets. The demo can propose six shipments from the three centers. The coordinator previews and explicitly approves the plan before stock or budget records change.
