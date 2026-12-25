@@ -22,8 +22,8 @@ goto run_app
 :ai
 echo Yerel yapay zeka hazirlaniyor...
 echo.
-set "MAGAZA_OLLAMA_CACHE=%LOCALAPPDATA%\AfetNet-Ollama"
-set "MAGAZA_OLLAMA_EXE="
+set "AFETNET_OLLAMA_CACHE=%LOCALAPPDATA%\AfetNet-Ollama"
+set "AFETNET_OLLAMA_EXE="
 set "OLLAMA_HOST=127.0.0.1:11434"
 
 call :model_ready
@@ -32,74 +32,74 @@ if not errorlevel 1 goto launch
 call :server_ready
 if not errorlevel 1 goto model
 
-set "MAGAZA_ARCH=%PROCESSOR_ARCHITECTURE%"
-if defined PROCESSOR_ARCHITEW6432 set "MAGAZA_ARCH=%PROCESSOR_ARCHITEW6432%"
-if /i "%MAGAZA_ARCH%"=="AMD64" goto amd64
-if /i "%MAGAZA_ARCH%"=="ARM64" goto arm64
+set "AFETNET_ARCH=%PROCESSOR_ARCHITECTURE%"
+if defined PROCESSOR_ARCHITEW6432 set "AFETNET_ARCH=%PROCESSOR_ARCHITEW6432%"
+if /i "%AFETNET_ARCH%"=="AMD64" goto amd64
+if /i "%AFETNET_ARCH%"=="ARM64" goto arm64
 echo Bu islemci icin otomatik Ollama paketi bulunamadi.
 goto fallback
 
 :amd64
-set "MAGAZA_ARCH=amd64"
-set "MAGAZA_OLLAMA_HASH=d52aea2d323bdd324bf66a4b1226844aa5fb665cc5974fbcceceda1ce3d934eb"
+set "AFETNET_ARCH=amd64"
+set "AFETNET_OLLAMA_HASH=d52aea2d323bdd324bf66a4b1226844aa5fb665cc5974fbcceceda1ce3d934eb"
 goto locate
 
 :arm64
-set "MAGAZA_ARCH=arm64"
-set "MAGAZA_OLLAMA_HASH=31f3d5b3ed9f291e99f3f2df2430e261da72deb522f7b14978933588936daf0f"
+set "AFETNET_ARCH=arm64"
+set "AFETNET_OLLAMA_HASH=31f3d5b3ed9f291e99f3f2df2430e261da72deb522f7b14978933588936daf0f"
 
 :locate
-set "MAGAZA_OLLAMA_HOME=%MAGAZA_OLLAMA_CACHE%\v0.40.10-%MAGAZA_ARCH%"
-if exist "%LOCALAPPDATA%\Programs\Ollama\ollama.exe" set "MAGAZA_OLLAMA_EXE=%LOCALAPPDATA%\Programs\Ollama\ollama.exe"
-if defined MAGAZA_OLLAMA_EXE goto start_server
-for /f "delims=" %%I in ('where.exe ollama.exe 2^>nul') do if not defined MAGAZA_OLLAMA_EXE set "MAGAZA_OLLAMA_EXE=%%I"
-if defined MAGAZA_OLLAMA_EXE goto start_server
-if exist "%MAGAZA_OLLAMA_HOME%\ollama.exe" set "MAGAZA_OLLAMA_EXE=%MAGAZA_OLLAMA_HOME%\ollama.exe"
-if defined MAGAZA_OLLAMA_EXE goto start_server
+set "AFETNET_OLLAMA_HOME=%AFETNET_OLLAMA_CACHE%\v0.40.10-%AFETNET_ARCH%"
+if exist "%LOCALAPPDATA%\Programs\Ollama\ollama.exe" set "AFETNET_OLLAMA_EXE=%LOCALAPPDATA%\Programs\Ollama\ollama.exe"
+if defined AFETNET_OLLAMA_EXE goto start_server
+for /f "delims=" %%I in ('where.exe ollama.exe 2^>nul') do if not defined AFETNET_OLLAMA_EXE set "AFETNET_OLLAMA_EXE=%%I"
+if defined AFETNET_OLLAMA_EXE goto start_server
+if exist "%AFETNET_OLLAMA_HOME%\ollama.exe" set "AFETNET_OLLAMA_EXE=%AFETNET_OLLAMA_HOME%\ollama.exe"
+if defined AFETNET_OLLAMA_EXE goto start_server
 
 echo Ollama bulunamadi. Resmi Windows paketi indiriliyor.
 echo Ilk kurulumda internet ve birkac GB disk alani gerekir.
-if not exist "%MAGAZA_OLLAMA_CACHE%\." mkdir "%MAGAZA_OLLAMA_CACHE%"
-if not exist "%MAGAZA_OLLAMA_CACHE%\." goto fallback
-set "MAGAZA_OLLAMA_STAGE=%MAGAZA_OLLAMA_CACHE%\kurulum-%RANDOM%-%RANDOM%"
-mkdir "%MAGAZA_OLLAMA_STAGE%\files" 2>nul
+if not exist "%AFETNET_OLLAMA_CACHE%\." mkdir "%AFETNET_OLLAMA_CACHE%"
+if not exist "%AFETNET_OLLAMA_CACHE%\." goto fallback
+set "AFETNET_OLLAMA_STAGE=%AFETNET_OLLAMA_CACHE%\kurulum-%RANDOM%-%RANDOM%"
+mkdir "%AFETNET_OLLAMA_STAGE%\files" 2>nul
 if errorlevel 1 goto fallback
-set "MAGAZA_OLLAMA_ZIP=%MAGAZA_OLLAMA_STAGE%\ollama.zip"
-curl.exe --fail --location --retry 2 --retry-delay 2 --connect-timeout 20 --proto "=https" --proto-redir "=https" --output "%MAGAZA_OLLAMA_ZIP%" "https://github.com/ollama/ollama/releases/download/v0.40.10/ollama-windows-%MAGAZA_ARCH%.zip"
+set "AFETNET_OLLAMA_ZIP=%AFETNET_OLLAMA_STAGE%\ollama.zip"
+curl.exe --fail --location --retry 2 --retry-delay 2 --connect-timeout 20 --proto "=https" --proto-redir "=https" --output "%AFETNET_OLLAMA_ZIP%" "https://github.com/ollama/ollama/releases/download/v0.40.10/ollama-windows-%AFETNET_ARCH%.zip"
 if errorlevel 1 goto cleanup_failure
 
 echo Indirilen paketin SHA-256 ozeti dogrulaniyor...
-powershell.exe -NoLogo -NoProfile -NonInteractive -Command "$ErrorActionPreference='Stop'; if ((Get-FileHash -LiteralPath $env:MAGAZA_OLLAMA_ZIP -Algorithm SHA256).Hash -ne $env:MAGAZA_OLLAMA_HASH) { exit 1 }; exit 0"
+powershell.exe -NoLogo -NoProfile -NonInteractive -Command "$ErrorActionPreference='Stop'; if ((Get-FileHash -LiteralPath $env:AFETNET_OLLAMA_ZIP -Algorithm SHA256).Hash -ne $env:AFETNET_OLLAMA_HASH) { exit 1 }; exit 0"
 if errorlevel 1 goto cleanup_failure
 
 echo Ollama kullanici klasorune cikartiliyor...
-tar.exe -xf "%MAGAZA_OLLAMA_ZIP%" -C "%MAGAZA_OLLAMA_STAGE%\files"
+tar.exe -xf "%AFETNET_OLLAMA_ZIP%" -C "%AFETNET_OLLAMA_STAGE%\files"
 if errorlevel 1 goto cleanup_failure
-if not exist "%MAGAZA_OLLAMA_STAGE%\files\ollama.exe" goto cleanup_failure
-if exist "%MAGAZA_OLLAMA_HOME%\ollama.exe" goto installed
-if exist "%MAGAZA_OLLAMA_HOME%\." goto cleanup_failure
-move "%MAGAZA_OLLAMA_STAGE%\files" "%MAGAZA_OLLAMA_HOME%" >nul
-if not exist "%MAGAZA_OLLAMA_HOME%\ollama.exe" goto cleanup_failure
+if not exist "%AFETNET_OLLAMA_STAGE%\files\ollama.exe" goto cleanup_failure
+if exist "%AFETNET_OLLAMA_HOME%\ollama.exe" goto installed
+if exist "%AFETNET_OLLAMA_HOME%\." goto cleanup_failure
+move "%AFETNET_OLLAMA_STAGE%\files" "%AFETNET_OLLAMA_HOME%" >nul
+if not exist "%AFETNET_OLLAMA_HOME%\ollama.exe" goto cleanup_failure
 
 :installed
-set "MAGAZA_OLLAMA_EXE=%MAGAZA_OLLAMA_HOME%\ollama.exe"
-rmdir /s /q "%MAGAZA_OLLAMA_STAGE%" 2>nul
-set "MAGAZA_OLLAMA_STAGE="
+set "AFETNET_OLLAMA_EXE=%AFETNET_OLLAMA_HOME%\ollama.exe"
+rmdir /s /q "%AFETNET_OLLAMA_STAGE%" 2>nul
+set "AFETNET_OLLAMA_STAGE="
 
 :start_server
 call :server_ready
 if not errorlevel 1 goto model
-if not exist "%MAGAZA_OLLAMA_CACHE%\." mkdir "%MAGAZA_OLLAMA_CACHE%"
-if not exist "%MAGAZA_OLLAMA_CACHE%\." goto fallback
+if not exist "%AFETNET_OLLAMA_CACHE%\." mkdir "%AFETNET_OLLAMA_CACHE%"
+if not exist "%AFETNET_OLLAMA_CACHE%\." goto fallback
 echo Yerel Ollama hizmeti baslatiliyor...
-start "" /b "%MAGAZA_OLLAMA_EXE%" serve >"%MAGAZA_OLLAMA_CACHE%\server.log" 2>&1
-set /a MAGAZA_TRIES=0
+start "" /b "%AFETNET_OLLAMA_EXE%" serve >"%AFETNET_OLLAMA_CACHE%\server.log" 2>&1
+set /a AFETNET_TRIES=0
 
 :wait_server
 call :server_ready
 if not errorlevel 1 goto model
-set /a MAGAZA_TRIES+=1 >nul
-if %MAGAZA_TRIES% GEQ 30 goto fallback
+set /a AFETNET_TRIES+=1 >nul
+if %AFETNET_TRIES% GEQ 30 goto fallback
 timeout /t 2 /nobreak >nul
 goto wait_server
 
@@ -107,8 +107,8 @@ goto wait_server
 call :model_ready
 if not errorlevel 1 goto launch
 echo Yerel dil modeli indiriliyor: Qwen2.5 1.5B (yaklasik 986 MB).
-if not defined MAGAZA_OLLAMA_EXE goto api_pull
-"%MAGAZA_OLLAMA_EXE%" pull qwen2.5:1.5b
+if not defined AFETNET_OLLAMA_EXE goto api_pull
+"%AFETNET_OLLAMA_EXE%" pull qwen2.5:1.5b
 if errorlevel 1 goto fallback
 goto verify
 
@@ -125,7 +125,7 @@ echo Yerel model hazir. AFETNET aciliyor...
 goto run_app
 
 :cleanup_failure
-rmdir /s /q "%MAGAZA_OLLAMA_STAGE%" 2>nul
+rmdir /s /q "%AFETNET_OLLAMA_STAGE%" 2>nul
 
 :fallback
 echo.
