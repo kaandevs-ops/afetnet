@@ -178,7 +178,9 @@ namespace AfetNet
                         AfetTema.Secenek("[1] Giriş  [2] Demo  [3] Görünüm  [0] Çıkış");
                         AfetTema.Secenek("[4] Otomatik İzmir tatbikatı  [5] USGS verisiyle tatbikat");
                         AfetTema.Secenek("[6] Arka planda deprem takibi | " + takip.Ozet);
+                        AfetTema.Secenek("[7] 3B operasyon haritası | Son tatbikat");
                         string secim = AfetMenu.Oku("Seçim");
+                        if (secim == "7") { Tatbikat.HaritaAc(klasor); continue; }
                         if (secim == "6") { takip.Menu(); continue; }
                         if (secim == "0") return 0;
                         if (secim == "3") { AfetTema.GorunumuSec(); continue; }
@@ -3668,6 +3670,8 @@ namespace AfetNet
     {
         public string Kimlik { get; private set; }
         public string Kaynak { get; private set; }
+        public double Enlem { get; private set; }
+        public double Boylam { get; private set; }
         public string Yer { get; private set; }
         public readonly Dictionary<string, int> Uzaklik = new Dictionary<string, int>();
         private const string Adres = "https://earthquake.usgs.gov/fdsnws/event/1/query?format=text&eventtype=earthquake&minlatitude=36&maxlatitude=42&minlongitude=26&maxlongitude=45&orderby=time&limit=";
@@ -3714,7 +3718,7 @@ namespace AfetNet
                 !(enlem >= 36 && enlem <= 42 && boylam >= 26 && boylam <= 45 && buyukluk >= -2 && buyukluk <= 10) ||
                 zaman < DateTime.UtcNow.AddDays(-31) || zaman > DateTime.UtcNow.AddMinutes(5)) return null;
 
-            var saha = new DepremSahasi { Kimlik = alan[0] };
+            var saha = new DepremSahasi { Kimlik = alan[0], Enlem = enlem, Boylam = boylam };
             saha.Yer = new string(alan[12].Where(c => !char.IsControl(c)).Take(80).ToArray());
             saha.Kaynak = string.Format("USGS | {0} | {1:dd.MM.yyyy HH:mm} UTC | M {2:0.0#}\n{3} | {4:0.0000} N, {5:0.0000} E",
                 alan[0], zaman, buyukluk, saha.Yer, enlem, boylam);
@@ -3794,7 +3798,28 @@ namespace AfetNet
             Bekle();
         }
 
-        internal static string Yurut(DepremSahasi saha, bool goster)
+        // Yalnızca elle başlatılan tatbikatlar haritayı değiştirir.
+        private static string sonHarita;
+        public static void HaritaAc(string klasor)
+        {
+            try
+            {
+                if (sonHarita == null) Yurut(null, false, true);
+                Directory.CreateDirectory(klasor);
+                string yol = Path.GetFullPath(Path.Combine(klasor, "AfetHaritasi.html"));
+                File.WriteAllText(yol, sonHarita, Encoding.UTF8);
+                Console.WriteLine("Harita: " + yol);
+                if (!Console.IsInputRedirected)
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(yol) { UseShellExecute = true });
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException ||
+                e is System.ComponentModel.Win32Exception || e is InvalidOperationException || e is NotSupportedException)
+            {
+                AfetTema.Hata("Harita kaydedilemedi veya tarayıcı açılamadı. Dosya oluştuysa tarayıcıda açın.");
+            }
+        }
+
+        internal static string Yurut(DepremSahasi saha, bool goster, bool harita = false)
         {
             // Bu depo aynı nesneyi döndürür. Saat ve teslimatlar yalnızca bu oturumda değişir.
             var sistem = new AfetSistemi(new TatbikatDeposu(), true, saha);
@@ -3863,10 +3888,116 @@ namespace AfetNet
             if (goster) AfetTema.Yaz(sonuc, ConsoleColor.Green);
             string baglanti = saha == null ? "" : "En yakın merkez: " + saha.Uzaklik.OrderBy(x => x.Value).First().Key +
                 " | Kuş uçuşu mesafeler\n";
-            return uyari + "\n" + kaynak + "\n" + baglanti + sonuc +
+            string raporMetni = uyari + "\n" + kaynak + "\n" + baglanti + sonuc +
                 string.Join("\n", afet.Ihtiyaclar.Select(i => sistem.IhtiyacOzeti(veri, i))) +
                 "\n\nSEVKİYAT PLANI\n" + string.Join("\n", plan);
+            if (goster || harita)
+            {
+                // Örnek teslim noktası İzmir deposundan ayrı tutulur.
+                string nokta = saha == null ? "26.84,38.29" :
+                    string.Format(CultureInfo.InvariantCulture, "{0},{1}", saha.Boylam, saha.Enlem);
+                var yukler = veri.Sevkiyatlar.Select(x => string.Format(CultureInfo.InvariantCulture,
+                    "['{0}','{1}','{2}',{3},{4}]", x.Kaynak, x.Arac, x.Malzeme == "CAD" ? "çadır" : "su",
+                    x.Adet, (int)(x.TahminiTeslim - baslangic).TotalMinutes));
+                sonHarita = Sablon.Replace("@@POINT@@", nokta).Replace("@@LOADS@@", string.Join(",", yukler))
+                    .Replace("@@SOURCE@@", WebUtility.HtmlEncode(kaynak)).Replace("@@REPORT@@", WebUtility.HtmlEncode(raporMetni));
+            }
+            return raporMetni;
         }
+
+        private const string Sablon = @"<!doctype html>
+<html lang=""tr""><meta charset=""utf-8""><meta name=""viewport"" content=""width=device-width,initial-scale=1"">
+<title>AFETNET · Operasyon haritası</title>
+<link rel=""stylesheet"" href=""https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.css"">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#081625;color:#eff6ff;font:15px/1.5 system-ui}
+main{display:grid;grid-template-columns:330px 1fr;height:100dvh}aside{padding:26px;overflow:auto;background:#102437}
+h1{font-size:23px;margin:26px 0 8px}b{letter-spacing:2px}b:before{content:'✚';color:#ff635d;margin-right:9px}
+small,p{color:#bfcedc}small{display:block;margin:12px 0}p{white-space:pre-line;overflow-wrap:anywhere}
+section{position:relative;background:radial-gradient(ellipse,#204460,#061320 75%)}#map{position:absolute;inset:0}
+button{font:inherit;background:#19394e;border:1px solid #416278;border-radius:9px;color:white;padding:9px 14px;cursor:pointer}
+button:hover,button:focus{background:#275875}button:disabled{opacity:.55;cursor:default}
+nav{position:absolute;left:14px;top:14px;display:flex;gap:5px}nav button{background:#102437;font-size:14px}
+#list button{width:100%;text-align:left;margin:4px 0}span{float:right;color:#73e4cf}
+#play{background:#79ebcc;color:#062834;width:100%;font-weight:700;margin:14px 0}
+#status{color:#ffcf86}summary{cursor:pointer}pre{white-space:pre-wrap;font-size:12px}
+.pin{background:#0d3554;border:2px solid white;border-radius:50%;width:17px;height:17px;padding:0;box-shadow:0 1px 6px #102437}
+.site{background:#e43747;width:22px;height:22px}.truck{pointer-events:none;background:#00a682;width:12px;height:12px}
+.maplibregl-popup-content{color:#102437;white-space:pre-line;padding:14px;border-radius:10px}
+@media(max-width:750px){main{display:flex;flex-direction:column-reverse;height:auto}section{height:54dvh}aside{padding:18px}h1{margin:12px 0}nav button{padding:7px}}
+</style>
+<main><aside><b>AFETNET</b><small>EĞİTİM SİMÜLASYONU</small>
+<h1>Operasyon haritası</h1><p>@@SOURCE@@</p>
+<div id=""list""></div><button id=""play"" disabled>Sevkiyatları oynat</button>
+<div id=""progress""></div><small>Kırmızı nokta teslim sahası, lacivert noktalar depolardır. Yeşil noktalar aynı anda ilerleyen araç gruplarını gösterir. Çizgiler temsili olup yol tarifi vermez.</small>
+<div id=""status"">Harita yükleniyor… İnternet ve WebGL gerekir.</div>
+<details><summary>Tatbikat raporu</summary><pre>@@REPORT@@</pre></details></aside>
+<section><div id=""map""></div><nav><button disabled>Dünya</button><button disabled>Türkiye</button><button disabled>Saha</button></nav></section></main>
+<script src=""https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.js""></script>
+<script>
+const globeZoom=Math.max(0,Math.min(2,Math.log2(Math.min(elSize('clientWidth'),elSize('clientHeight'))/255)));
+function elSize(key){return document.getElementById('map')[key]}
+const site=[@@POINT@@], loads=[@@LOADS@@];
+const centers={IZM:['İzmir',[27.14,38.42]],IST:['İstanbul',[28.98,41.01]],ANK:['Ankara',[32.86,39.93]]};
+const el=id=>document.getElementById(id), statusBox=el('status'), play=el('play');
+let map,ready=false;
+const fail=()=>statusBox.textContent='Harita açılamadı. İnterneti ve WebGL desteğini kontrol edin. Rapor aşağıda okunabilir.';
+function fly(center,zoom){map.flyTo({center,zoom,duration:1600})}
+function pin(pos,kind,label){
+ const node=document.createElement('div'); node.className='pin '+kind;node.title=label;
+ const marker=new maplibregl.Marker({element:node}).setLngLat(pos);
+ if(label)marker.setPopup(new maplibregl.Popup({offset:15,closeButton:false}).setText(label));
+ return marker.addTo(map)
+}
+function start(){
+ const groups=[];
+ for(const [code,[name,pos]] of Object.entries(centers)){
+  const rows=loads.filter(r=>r[0]===code);
+  const info=name+' deposu\n'+rows.map(r=>r[1]+' · '+r[2]+' '+r[3]).join('\n');
+  const marker=pin(pos,'',info);
+  const btn=document.createElement('button');btn.textContent=name;
+  const count=document.createElement('span');count.textContent=rows.length+' araç';btn.append(count);
+  btn.onclick=()=>{fly(pos,8);marker.getPopup().setLngLat(pos).addTo(map)};
+  el('list').append(btn);
+  if(rows.length)groups.push({pos,marker:pin(pos,'truck',''),minutes:rows[0][4]});
+ }
+ map.addSource('routes',{type:'geojson',data:{type:'FeatureCollection',features:groups.map(g=>({type:'Feature',properties:{},geometry:{type:'LineString',coordinates:[g.pos,site]}}))}});
+ map.addLayer({id:'lines',type:'line',source:'routes',paint:{'line-color':'#075b86','line-width':3,'line-dasharray':[2,2]}});
+ pin(site,'site','Teslim sahası · Tatbikat\n'+site[1].toFixed(4)+' N, '+site[0].toFixed(4)+' E');
+ const views=[[[34,39],globeZoom],[[35,39],Math.max(2,Math.min(5,Math.log2(map.getContainer().clientWidth/32)))],[site,10]];
+ document.querySelectorAll('nav button').forEach((btn,i)=>{btn.disabled=false;btn.onclick=()=>fly(...views[i])});
+ const end=Math.max(1,...loads.map(r=>r[4]));
+ function frame(minutes){
+  for(const g of groups){
+   const t=Math.min(1,minutes/Math.max(1,g.minutes));
+   g.marker.setLngLat(g.pos.map((x,i)=>x+(site[i]-x)*t));
+  }
+  const done=loads.filter(r=>r[4]<=minutes);
+  const total=type=>done.reduce((n,r)=>n+(r[2]===type?r[3]:0),0);
+  el('progress').textContent=done.length+'/'+loads.length+' sevkiyat · '+total('çadır')+' çadır · '+total('su')+' su';
+ }
+ frame(0);play.disabled=!loads.length;
+ play.onclick=()=>{
+  fly(...views[1]);play.disabled=true;frame(0);
+  const zero=performance.now()+1600;
+  function step(now){
+   const t=Math.max(0,Math.min(1,(now-zero)/12000));frame(t*end);
+   if(t<1)requestAnimationFrame(step);else{play.disabled=false;play.textContent='Tekrar oynat'}
+  }
+  requestAnimationFrame(step)
+ };
+ ready=true;statusBox.textContent='';
+ if(!matchMedia('(prefers-reduced-motion: reduce)').matches)fly(...views[1])
+}
+try{
+ map=new maplibregl.Map({container:'map',style:'https://tiles.openfreemap.org/styles/liberty',center:[34,39],zoom:globeZoom});
+ map.addControl(new maplibregl.NavigationControl(),'bottom-right');
+ map.once('style.load',()=>map.setProjection({type:'globe'}));
+ map.once('load',start);
+ setTimeout(()=>{if(!ready)fail()},15000)
+}catch(e){fail()}
+</script></html>
+";
     }
 
     internal sealed class AfetSistemi

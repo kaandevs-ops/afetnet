@@ -22,6 +22,13 @@ ZIP’i çıkarın, **AfetNet.exe** dosyasını açın ve **4** yazıp Enter’a
 | **4 · İzmir** | Üç merkezden 400 çadır ve 600 birim içme suyu için araç seçimi, yükleme, teslim grafikleri ve sonuç raporu. |
 | **5 · USGS** | Katalogdan gelen deprem konumunda geçici bir teslim noktası oluşturulur. Ankara, İstanbul ve İzmir yakınlık sırasına göre plana girer. Bağlantı kurulamazsa İzmir örneği çalışır. |
 | **6 · Arka plan takibi** | **1** ile başlatın. İlk kontrol en güncel kayıt için bir tatbikat raporu hazırlar. **0** ile menüye dönün. Takip diğer işlemler sırasında sürer. |
+| **7 · 3B operasyon haritası** | 7 ile tarayıcıda 3B operasyon haritasını açın. Aynı oturumda önce 4 veya 5 ile tamamladığınız son tatbikat gösterilir. Doğrudan 7 İzmir örneğini hazırlar. Harita için internet ve WebGL gerekir. |
+
+### Dünya küresinden sahaya
+
+**Dünya**, **Türkiye** ve **Saha** düğmeleriyle yaklaşın. Depoya tıklayarak araç yüklerini inceleyin. **Sevkiyatları oynat** teslimatları simülasyon sürelerine göre canlandırır. Merkezler ve teslimatlar eğitim amaçlıdır. Çizgiler karayolu rotası değildir.
+
+**5 → 7** ile geçerli USGS kaydının koordinatları kullanılır. Sorgu başarısızsa İzmir örneği gösterilir. Arka plan takibi haritayı değiştirmez. Her açılışta `%LOCALAPPDATA%\AfetNet\AfetHaritasi.html` yenilenir. İnternet yoksa dosyadaki tatbikat raporunu okuyabilirsiniz. Görüntüleme için [MapLibre GL JS](https://maplibre.org/) ve [OpenFreeMap](https://openfreemap.org/) kullanılır.
 
 ### Uygulamayı izleyin
 
@@ -208,7 +215,7 @@ Open `AfetNet.sln` on Windows with the .NET Framework 4.8 targeting pack, build,
 
 ## Validation and scope
 
-The current build targets .NET Framework 4.8 and C# 7.3. The managed executable was tested on a .NET host with offline dispatch, live USGS data, background polling, duplicate suppression and a disconnected fallback. Native Windows execution is still pending. Earlier gallery captures illustrate the interactive demo and may differ from the current menus.
+The current build targets .NET Framework 4.8 and C# 7.3. The managed executable was tested on a .NET host with offline dispatch, live USGS data, background polling, duplicate suppression and a disconnected fallback. The new map was tested in a browser. Windows launch of the map has not yet been verified. Earlier gallery captures illustrate the interactive demo and may differ from the current menus.
 
 ## License
 
